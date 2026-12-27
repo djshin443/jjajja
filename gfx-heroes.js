@@ -249,8 +249,8 @@ const Heroes = (() => {
     // ============================================================
     const OR = ramp('#FF8C22', { contrast: 1.12 }), CREST = ramp('#C2461E', { contrast: 1.05 }), BELLY = ramp('#FFE6B4', { contrast: 0.8 }), IRIS = ramp('#F7CE4A');
     // p: by, feet [가까운앞, 먼앞, 가까운뒤, 먼뒤], head [x,y], tail 꼬리 흔들림, eye, mouth, saddle, tongue 혀 길이
-    function kiwi(p, W = 128, H = 116, OX = 56, OY = 106) {
-        const s = new Sculpt(W, H, OX, OY);
+    function kiwi(p, W = 128, H = 116, OX = 56, OY = 106, K = 1) {
+        const s = new Sculpt(W, H, OX, OY, K);
         const by = p.by || 0, tw = p.tail || 0, F = p.feet || [[0, 0], [0, 0], [0, 0], [0, 0]];
         const hd = p.head || [0, 0], hx = Math.round(hd[0]), hy = Math.round(by + hd[1]);
         const spike = (x, y, a, k, o) => { const t = turn([x, y], a, k); s.blob(CREST, [t(-1, -2.4, 1), t(5, 0, 1), t(-1, 2.4, 1)], { inflate: 1.8, ao: 0.3, ...o }); };
@@ -316,8 +316,8 @@ const Heroes = (() => {
     const WALL = ramp('#F1F0F8', { contrast: 0.72 }), ROOF = ramp('#C9D2EA', { contrast: 0.95 }), WOOD = ramp('#A05A30', { contrast: 1.05 }), BRICK = ramp('#C8573E'), GRASS = ramp('#5CB848'), GLASS = ramp('#8FD4F8', { contrast: 0.8 }), FRAME = ramp('#4A78D8'), BOOT = ramp('#8A4B28', { contrast: 1.1 });
     const box = (s, r, x0, y0, x1, y1, lev, o = {}) => s._fill(r, x0, y0, x1, y1, (x, y) => x < x0 || x > x1 || y < y0 || y > y1 ? null : typeof lev === 'function' ? lev(x, y) : lev, { ao: 0.8, ...o });
     // p: by, feet [가까운, 먼], roof 지붕 출렁임, eye, door 0~1 열림, look 눈동자, rider 크림이 자세
-    function house(p) {
-        const s = new Sculpt(120, 144, 58, 134), by = Math.round(p.by || 0), ry = Math.round(by + (p.roof || 0));
+    function house(p, S) {
+        const s = S || new Sculpt(120, 144, 58, 134), by = Math.round(p.by || 0), ry = Math.round(by + (p.roof || 0));
         const F = p.feet || [[0, 0], [0, 0]], lx = p.look === undefined ? 1 : p.look, door = p.door || 0;
         const leg = (x, f, lf) => {
             const foot = [x + f[0], f[1] - 3], k = joint(x, -11 + by, foot[0], foot[1], 5, 5, -1);
@@ -405,6 +405,14 @@ const Heroes = (() => {
             { by: -0.6, ff: [-3, -2, 0.1], fb: [5, -2, -0.3], hf: [-7, -6], hb: [9.4, -4.6, -1], sway: 0.6, hairUp: 5, skirt: 2.4, eye: 'wow', mouth: 'o', itemMid: paddleAt(-70) }][i] },
         attack: { n: 7, f: (t, i) => { const [x, y, a, l] = SWING[i]; return { ff: i < 3 ? [-4, 0] : [-6, 0, 0.3], fb: i < 3 ? [3, -1.4] : [7, 0], lean: l, by: i === 2 ? -0.6 : i > 3 ? 1.2 : 0.3, hb: [x, y, -1], hf: i < 3 ? [8, 1 - i, -1] : [-7, 4], armBOver: true, eye: i > 1 ? 'angry' : 'n', mouth: i > 2 ? 'big' : 'grit', sway: i < 3 ? 1.6 : -2.6, hairUp: i > 2 ? 1.6 : 0, skirt: i < 3 ? 0.8 : -1.8, swing: a }; } },
         hurt: { n: 3, f: (t, i) => ({ by: [0, 0.8, 0.4][i], lean: [-2, -3.2, -2.4][i], ff: [-5, 0], fb: [[5, -4, -0.5], [6, -3, -0.4], [4.6, -1, -0.2]][i], hf: [-7, [-2, 1, 3][i]], hb: [8, [-3, 0, 2][i], -1], eye: i === 0 ? 'wow' : 'sad', mouth: i === 0 ? 'o' : 'wave', sway: [2.6, 1.4, 0.4][i], hairUp: [2.4, 1, 0][i], skirt: 1.6, head: [-1, 0], itemMid: paddleAt([-20, 0, 10][i]) }) },
+        // ---- 이야기 장면용 ----
+        stand: { n: 6, f: (t, i) => { const b = Math.sin(t * TAU); return { by: b * 0.35, head: [0, b > 0.3 ? 1 : 0], hf: [-3, 8.8 + b * 0.4], hb: [3.6, 8.8 + b * 0.4, -1], sway: b * 0.5, skirt: b * 0.3, eye: i === 5 ? 'blink' : 'n', mouth: 'smile' }; } },
+        talk: { n: 4, f: (t, i) => ({ hf: [-3, 8.8], hb: [8.6, 1 - (i & 1) * 2, -1], armBOver: true, mouth: i & 1 ? 'open' : 'smile', head: [0, i & 1] }) },
+        snack: { n: 6, f: (t, i) => { const c = i % 2; return { hf: [-3, 8.8], hb: [6, -4 + c, 1], armBOver: false, eye: 'happy', mouth: c ? 'open' : 'smile', head: [0, c], itemFront: (s, h, hx, hy) => { const C = ramp('#DE9E52'), x = hx + 11, y = hy + 9 + c; s.ball(SKIN, x + 1, y + 3, 2.6, 2.4); s.ball(C, x, y, 4.4, 4.4, { flat: 0.4 }); for (const [a, b] of [[-2, -1], [1, -2], [0, 1], [2, 1]]) s.dot(ramp('#5E3424'), 1, x + a, y + b); } }; } },
+        mad: { n: 4, f: (t, i) => ({ by: i & 1 ? 0.8 : 0, ff: [-4, 0], fb: [4, 0], lean: 1.2, hf: [-6, 4], hb: [10, -2 - (i & 1), -1], armBOver: true, eye: 'angry', mouth: 'big', hairUp: 1.6 + (i & 1), sway: -1.6 - (i & 1), skirt: -0.8 }) },
+        shock: { n: 2, f: (t, i) => ({ by: -1 - i, ff: [-4, -2 * i], fb: [4, -2 * i], hf: [-8, -5], hb: [9, -5, -1], eye: 'wow', mouth: 'o', hairUp: 5, sway: 1, armBOver: true, armFOver: true }) },
+        sad: { n: 4, f: (t, i) => ({ by: 1.4, lean: 1.6, head: [1, 2 + (i > 1 ? 1 : 0)], hf: [2, 8.4], hb: [4, 8.6, -1], eye: 'sad', mouth: 'wave', sway: 0.6 }) },
+        teach: { n: 6, f: (t, i) => { const b = Math.sin(t * TAU); return { by: b * 0.3, hf: [-6, 5], hb: [9.4, -3 + b, -1], armBOver: true, mouth: i & 1 ? 'open' : 'smile', head: [0, i > 3 ? 1 : 0], wand: -46 + b * 9 }; } },
         cheer: { n: 6, f: t => { const j = Math.abs(Math.sin(t * Math.PI)); return { by: -j * 1.2, ff: [-2.4, -j * 6, j * 0.3], fb: [3.6, -j * 6, -j * 0.2], hf: [-9, -6 - j * 2], hb: [9.4, -4 - j, -1], eye: 'happy', mouth: 'big', hairUp: j * 2.4, skirt: j * 1.6, armFOver: true, armBOver: true, swing: -58 + Math.sin(t * TAU) * 14 }; } }
     };
     const off = (p, dx) => [p[0] + dx, p[1], p[2]];
@@ -413,6 +421,7 @@ const Heroes = (() => {
     const KIWI = {
         idle: { n: 6, f: (t, i) => { const b = Math.sin(t * TAU); return { by: b * 0.4, head: [0, b > 0.2 ? 1 : 0], tail: b * 1.2, eye: i === 5 ? 'blink' : 'n' }; } },
         walk: { n: 8, S: 6, f: t => ({ feet: trot(t, 6, 3.6), by: -Math.abs(Math.sin(t * TAU)) * 1.2 + 0.4, head: [Math.cos(t * TAU * 2) * 0.6, Math.sin(t * TAU * 2 + 0.6) * 0.8], tail: Math.sin(t * TAU) * 2.2 }) },
+        run: { n: 8, S: 9, f: t => ({ feet: trot(t, 9, 6), by: -Math.abs(Math.sin(t * TAU)) * 2.4 + 0.4, head: [1 + Math.cos(t * TAU * 2), Math.sin(t * TAU * 2 + 0.6) * 1.2], tail: Math.sin(t * TAU) * 3.2 }) },
         jump: { n: 3, f: (t, i) => [{ by: -1, feet: [[4, -5, 0], [4, -6, 0], [-5, -1, 0], [-5, -1, 0]], head: [0, -2], tail: -2 }, { by: -1, feet: [[5, -5], [6, -6], [-6, -5], [-6, -6]], head: [0, -1], tail: 1, eye: 'happy', mouth: 'big' }, { by: -1, feet: [[4, -2], [5, -3], [-2, -5], [-2, -6]], head: [0, 1], tail: 3, eye: 'wow' }][i] },
         attack: { n: 7, f: (t, i) => ({ by: [0.6, 1, 1, 0, 0, 0.2, 0.2][i], head: [[-1, 1], [-3, 2], [-3, 2], [2, 0], [2, 0], [1, 0], [0, 0]][i], tail: [0, 2, 2.6, -2, -2, -1, 0][i], eye: i > 0 && i < 6 ? 'angry' : 'n', tongue: [0, 0, 0, 14, 24, 12, 0][i] }) },
         hurt: { n: 3, f: (t, i) => ({ by: [-1, 0.6, 0.4][i], head: [[-3, -2], [-2, 1], [-1, 1]][i], tail: [3, 2, 0][i], feet: [[3, -2], [3, 0], [-3, 0], [-3, 0]], eye: i ? 'sad' : 'wow', mouth: i ? 'n' : 'big' }) },
@@ -421,6 +430,7 @@ const Heroes = (() => {
     const HOUSE = {
         idle: { n: 6, f: (t, i) => { const b = Math.sin(t * TAU); return { by: b > 0.3 ? 1 : 0, roof: Math.cos(t * TAU) > 0.5 ? 1 : 0, eye: i === 5 ? 'blink' : 'n' }; } },
         walk: { n: 8, S: 5.4, f: t => { const b = Math.abs(Math.sin(t * TAU)); return { feet: [step(t, 5.4, 4), step(t + 0.5, 5.4, 4)], by: b > 0.5 ? -1 : 0, roof: Math.abs(Math.sin(t * TAU - 0.8)) > 0.6 ? -1 : 0 }; } },
+        run: { n: 8, S: 8, f: t => { const b = Math.abs(Math.sin(t * TAU)); return { feet: [step(t, 8, 5.4), step(t + 0.5, 8, 5.4)], by: Math.round(-b * 2), roof: Math.abs(Math.sin(t * TAU - 0.8)) > 0.6 ? -1 : 0 }; } },
         jump: { n: 3, f: (t, i) => [{ by: -2, feet: [[-2, -1, 0.4], [1, -1, 0.4]], roof: 1 }, { by: -2, feet: [[-3, -4, 0.2], [3, -4, -0.2]], roof: 0, eye: 'happy', door: 1 }, { by: -1, feet: [[-1, -2], [2, -2]], roof: -3, eye: 'wow' }][i] },
         attack: { n: 7, f: (t, i) => ({ by: [0, 1, 1, -1, -1, 0, 0][i], roof: [0, 1, 1, -2, -1, 0, 0][i], eye: i > 0 && i < 6 ? 'angry' : 'n', door: i > 2 && i < 6 ? 1 : 0 }) },
         hurt: { n: 3, f: (t, i) => ({ by: [-1, 1, 0][i], roof: [-4, 1, 0][i], eye: i ? 'sad' : 'wow', door: i ? 0 : 1, look: -0.6, feet: [[-1, 0], [2, i ? 0 : -2]] }) },
@@ -428,6 +438,7 @@ const Heroes = (() => {
     };
     // 탈것 위의 크림이: 서 있는 동작에서 팔과 표정만 가져오고 다리는 앉은 자세로 바꾼다
     function rider(act, i, seated) {
+        if (act === 'run') act = 'walk';
         const A = CREAM[act], n = wrap(i, A.n), q = A.f(n / A.n, n);
         const o = { ...q, by: 0, lean: clamp(q.lean || 0, -2, 2), head: [0, 0], hipX: 0 };
         if (seated) Object.assign(o, { seat: true, noBackLeg: true, ff: [4, -LEG + 11.4, 0.1], skirt: clamp(q.skirt || 0, -1, 1) });
@@ -459,10 +470,15 @@ const Heroes = (() => {
     // 치켜들거나 휘두르는 라켓(swing: 각도)은 머리카락보다 앞에 온다
     function creamSwing(p) {
         const s = cream(p);
+        if (p.wand !== undefined) { const h = s.hands.b, a = p.wand * D, c = Math.cos(a), n = Math.sin(a); s.limb(ramp('#C98A4A'), h[0] - c * 3, h[1] - n * 3, 1.1, h[0] + c * 17, h[1] + n * 17, 0.8); s.ball(ramp('#E8485A'), h[0] + c * 18, h[1] + n * 18, 1.7); s.ball(SKIN, h[0], h[1], 2.5, 2.4, { ao: 0.4 }); }
         if (p.swing === undefined) return s;
         ITEM.paddle(s, s.hands.b, p.swing * D); s.ball(SKIN, s.hands.b[0], s.hands.b[1], 2.5, 2.4, { ao: 0.4 });
         return s;
     }
+
+    // 대화창 초상화
+    const kiwiFace = (eye, mouth) => { const k = 'kf' + eye + mouth; if (!portCache.has(k)) portCache.set(k, kiwi({ eye, mouth }, 78, 80, -4, 98, 1.75).bake()); return portCache.get(k); };
+    const houseFace = (eye, door) => { const k = 'hf' + eye + door; if (!portCache.has(k)) portCache.set(k, house({ eye, door }, new Sculpt(78, 84, 38, 82, 1.28)).bake()); return portCache.get(k); };
 
     const cache = new Map();
     // frame(누구, 동작, 프레임번호) -> 구워진 스프라이트.  누구: cream | kiwi | house | cream+kiwi | cream+house
@@ -480,5 +496,5 @@ const Heroes = (() => {
     // 이동 거리(px)에 맞는 걷기 프레임. 발이 미끄러지지 않는다
     const stride = (id, dist, act = 'walk') => { const A = SETS[id].A[act]; return Math.floor(((dist / (4 * A.S)) % 1 + 1) % 1 * A.n); };
 
-    return { frame, frames, stride, portrait, cream, kiwi, house, ITEM, step, joint, SKIN, WHITE, INK, GOLD };
+    return { frame, frames, stride, portrait, kiwiFace, houseFace, cream, kiwi, house, ITEM, step, joint, SKIN, WHITE, INK, GOLD };
 })();

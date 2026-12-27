@@ -90,7 +90,7 @@ const Mobs = (() => {
     const MOB_S = 4.4;                                                       // 한 주기에 4S = 17.6px 전진
     function letter(ch, i = 0, mood = 'angry') {
         i = mod(Math.floor(i), 8);
-        return memo(ch + i + mood, () => {
+        return memo('letter' + ch + i + mood, () => {
             const [col, ex, ey] = LOOK[ch] || LOOK.A, kind = kindOf(ch), R = ramp(kind === 'candy' ? '#FFF4F0' : kind === 'choco' ? '#7E4830' : kind === 'cookie' ? '#DE9E52' : col, { contrast: kind === 'jelly' ? 1.25 : 1.05 });
             const F = ramp(col, { contrast: 1.15 }), D2 = ramp(col, { contrast: 1.3 });
             const s = new Sculpt(80, 78, 38, 70), t = i / 8, a = t * TAU, hop = Math.abs(Math.sin(a)) * 1.8, tilt = Math.sin(a) * 0.05, K = 1.56;
@@ -187,7 +187,8 @@ const Mobs = (() => {
         if (hurt) for (const [x, y] of [[-20, -50], [14, -30], [20, -88]]) { s.line(INK, 1, x, y + b, x + 4, y + 4 + b, { on: 1 }); s.line(INK, 1, x + 4, y + 4 + b, x + 2, y + 8 + b, { on: 1 }); s.line(INK, 1, x + 2, y + 8 + b, x + 7, y + 12 + b, { on: 1 }); }
     }
     const BOSS_N = 12;
-    const boss = (i = 0, mood = 'angry') => memo('B' + mod(Math.floor(i), BOSS_N) + mood, () => { const s = new Sculpt(132, 146, 66, 132); bossDraw(s, mod(Math.floor(i), BOSS_N) / BOSS_N * TAU, mood); return s.bake(); });
+    // k: 낮은 화면에서 왕관이 잘리지 않게 줄여 조각하는 비율
+    const boss = (i = 0, mood = 'angry', k = 1) => memo('boss' + mod(Math.floor(i), BOSS_N) + mood + k, () => { const s = new Sculpt(Math.ceil(132 * k), Math.ceil(146 * k), Math.round(66 * k), Math.round(132 * k), k); bossDraw(s, mod(Math.floor(i), BOSS_N) / BOSS_N * TAU, mood); return s.bake(); });
     const bossPortrait = mood => memo('BP' + mood, () => { const s = new Sculpt(72, 80, 37, 40 + 88 * 1.12, 1.12); s.K = 1.12; bossDraw(s, 0.4, mood); return s.bake(); });
 
     // 로봇 옷 속에 숨어 있던 진짜 대마왕: 조그만 꼬마 외계인. act: idle | cry | run | happy | write | hide
