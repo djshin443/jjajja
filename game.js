@@ -6,7 +6,7 @@
 
 (() => {
     const { clamp, lerp, hash } = GFX;
-    const FLOOR = Scenes.FLOOR, FEET = Scenes.FEET, LAST = 20;
+    const FLOOR = Scenes.FLOOR, FEET = Scenes.FEET, LAST = 20, MAGIC = 10, SLIPS = 3;        // 10문제를 잇달아 맞히면 변신, 변신 중에 모두 3번 틀리면 원래 모습
     const words = new WordManager(), UNITS = words.getAllUnits();
     const store = {
         get(k, d) { try { const v = JSON.parse(localStorage.getItem('jjajja.' + k)); return v === null ? d : v; } catch (e) { return d; } },
@@ -15,13 +15,14 @@
     };
 
     let W = 480, H = 270, T = 0;
-    let mode = 'load';                                                     // load | title | scene | card | play | over | result
+    let mode = 'load';                                                     // load | title | scene | card | play | magic | result
     let menu = null;                                                       // 겹쳐 뜨는 창: help | records | null
     let paused = false, stage = null, card = null, P = null, R = null;     // 이야기 무대, 이동 지도, 플레이, 성적표
+    let magic = null;                                                      // 변신 장면
     let G = null;                                                          // 한 판의 기록
     let fadeA = 1, fadeTo = 0, fadeThen = null, page = 0;
 
-    const newRun = () => ({ id: Date.now(), stage: 1, score: 0, snacks: 0, hp: 100, total: 0, right: 0, combo: 0, maxCombo: 0, wrong: [], missed: [], frames: 0, ride: '', met: {}, chosen: false, tips: 0, dodged: 0, dodgeTip: 0 });
+    const newRun = () => ({ id: Date.now(), stage: 1, score: 0, snacks: 0, hp: 100, total: 0, right: 0, combo: 0, maxCombo: 0, wrong: [], missed: [], frames: 0, ride: '', met: {}, chosen: false, tips: 0, dodged: 0, dodgeTip: 0, shark: false, slips: 0 });
     const fy = () => H - FLOOR;
     // 스테이지 1~8은 Unit 1~8, 9부터는 배운 단어를 모두 섞는다
     const unitsFor = n => n <= UNITS.length ? [UNITS[n - 1]] : UNITS;
@@ -29,24 +30,27 @@
     const reviewRate = n => n === LAST ? 0.7 : n > UNITS.length ? 0.5 : 0.3;
     const speedUp = n => n > UNITS.length ? Math.min(1.6, 1 + (n - UNITS.length) * 0.06) : 1;
     const friendsAt = n => n >= 6 ? ['kiwi', 'house'] : n >= 3 ? ['kiwi'] : [];                    // 그때까지 만난 친구
-    const riderId = ride => ride ? 'cream+' + ride : 'cream';
+    const heroId = ride => (G && G.shark ? 'shark' : 'cream') + (ride ? '+' + ride : '');
+    const ACTS = [['run', 8], ['jump', 3], ['idle', 6], ['attack', 7], ['hurt', 3], ['cheer', 6]];
     const accuracy = () => G.total ? Math.round(G.right / G.total * 100) : 0;
 
     // ---------- 화면 전환 ----------
     function go(f) { if (fadeThen) return; fadeTo = 1; fadeThen = f; }
-    function toTitle() { mode = 'title'; menu = null; paused = false; P = stage = card = R = null; fadeTo = 0; }
-    function playScene(script, then, arg) { mode = 'scene'; paused = false; stage = new Scenes.Stage(W, H); stage.then = then; stage.run(script, arg); fadeA = 0; fadeTo = 0; }
+    function toTitle() { mode = 'title'; menu = null; paused = false; P = stage = card = R = magic = null; fadeTo = 0; }
+    function playScene(script, then, arg) { mode = 'scene'; paused = false; stage = new Scenes.Stage(W, H); stage.then = then; stage.shark = !!(G && G.shark); stage.run(script, arg); fadeA = 0; fadeTo = 0; }
     function endScene() { const f = stage.then; stage = null; f(); }
     function startNew() { G = newRun(); playScene(Scenes.opening, () => toCard(1)); }
-    function resume() { const s = store.get('save'); if (!s) return startNew(); G = { ...newRun(), ...s, hp: 100 }; toCard(G.stage); }
-    const save = () => store.set('save', { ...G, combo: 0, checkpoint: null });
+    function resume() { const s = store.get('save'); if (!s) return startNew(); G = { ...newRun(), ...s, hp: 100 }; if (G.combo >= MAGIC) G.shark = true; toCard(G.stage); }     // 변신 장면을 보다가 껐어도 변신은 받는다
+    const save = () => store.set('save', { ...G, checkpoint: null });
+    // 스테이지 도중에 끄고 나가도 이어지도록, 답을 낼 때마다 연속 정답과 변신만 저장 자료에 덧쓴다. more: 틀렸지만 화면에서는 아직 세지 않은 횟수
+    function saveStreak(more = 0) { const s = store.get('save'), slips = G.slips + more, shark = G.shark && slips < SLIPS; if (s) store.set('save', { ...s, combo: G.combo, maxCombo: G.maxCombo, shark, slips: shark ? slips : 0 }); }
 
     // 이동 지도: 다음 배경과 캐릭터 그림을 미리 준비하는 시간이기도 하다
     function toCard(n) {
         mode = 'card'; G.stage = n; card = { n, age: 0, jobs: null, ready: false }; fadeA = 1; fadeTo = 0; P = null;
         G.checkpoint = null; save(); G.checkpoint = JSON.stringify({ ...G, checkpoint: null });
         const jobs = [], add = (id, acts) => { for (const [a, k] of acts) for (let i = 0; i < Math.min(k, Heroes.frames(id, a)); i++) jobs.push(() => Heroes.frame(id, a, i)); };
-        for (const r of ['', ...friendsAt(n)]) { add(riderId(r), [['run', 8], ['jump', 3], ['idle', 6], ['attack', 7], ['hurt', 3], ['cheer', 6]]); if (r) add(r, [['run', 8], ['jump', 3], ['idle', 6], ['cheer', 6]]); }
+        for (const r of ['', ...friendsAt(n)]) { add('cream' + (r ? '+' + r : ''), ACTS); if (G.shark) add(heroId(r), ACTS); if (r) add(r, [['run', 8], ['jump', 3], ['idle', 6], ['cheer', 6]]); }
         for (const ch of lettersFor(n)) for (let i = 0; i < 8; i++) jobs.push(() => Mobs.letter(ch, i)); for (const k of World.obstacles(n)) jobs.push(() => Mobs.obstacle(k)); for (let i = 0; i < 8; i++) jobs.push(() => Mobs.snack(i)); for (let i = 0; i < 10; i++) jobs.push(() => Mobs.FX.boom(i));
         if (n === LAST) for (let i = 0; i < Mobs.BOSS_N; i++) for (const m of ['angry', 'hurt', 'wind']) jobs.push(() => Mobs.boss(i, m, bossK()));
         card.jobs = jobs;
@@ -269,7 +273,7 @@
         if (pool.length && Math.random() < reviewRate(P.n)) { w = pool[Math.floor(Math.random() * pool.length)]; review = true; }
         for (let i = 0; !w || (!review && P.q && w.english === P.q.word && i < 8); i++) w = words.getRandomWord(units);
         const m = words.generateMultipleChoiceFor(w, review ? UNITS : units);
-        P.q = { f, word: m.question, pos: w.pos, info: w, choices: m.choices.map(UI.plain), correct: m.correctIndex, picked: -1, state: 'ask', t: 0, review, name: f.t === 'boss' ? '알파벳 대마왕' : f.ch + ' 도둑', hp: f.hp, maxHp: f.max, bonus: f.bonus }; P.act = 'idle';
+        P.q = { f, word: m.question, pos: w.pos, info: w, choices: m.choices.map(UI.plain), correct: m.correctIndex, picked: -1, state: 'ask', t: 0, review, name: f.t === 'boss' ? '알파벳 대마왕' : f.ch + ' 도둑', hp: f.hp, maxHp: f.max, bonus: f.bonus }; P.act = 'idle'; bakeMagic();
     }
     const onQuiz = {
         pick(i) { const q = P && P.q; if (q && q.state === 'ask' && i < q.choices.length) { q.picked = i; Snd.play('select'); } },
@@ -277,29 +281,31 @@
             const q = P && P.q; if (!q || q.state !== 'ask' || P.qs < 1) return; if (q.picked < 0) { P.pops = P.pops.filter(p => p.id !== 'need'); pop('답을 먼저 골라요', 0, -100, { lx: 36, c: Txt.GOLD, id: 'need' }); return; }
             G.total++; q.t = 0; P.at = 0;
             if (q.picked === q.correct) {
-                q.state = 'right'; G.right++; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); const bonus = Math.min(G.combo - 1, 5) * 5; G.score += 20 + bonus; P.act = 'attack'; Snd.play('right');
+                q.state = 'right'; G.right++; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); const gain = (20 + Math.min(G.combo - 1, 5) * 5) * (G.shark ? 2 : 1); G.score += gain; P.act = 'attack'; Snd.play('right');
                 const i = G.wrong.findIndex(w => w.english === q.word); if (i >= 0) { G.wrong.splice(i, 1); pop('오답 노트에서 졸업!', 0, -100, { lx: 36, c: Txt.POISON, life: 74 }); }
-                pop('+' + (20 + bonus), 0, -100, { lx: 36, c: Txt.GOLD }); if (G.combo > 1) pop(G.combo + ' 콤보!', 0, -84, { lx: 36, c: Txt.FIRE });
+                pop('+' + gain, 0, -100, { lx: 36, c: Txt.GOLD }); if (G.combo > 1) pop(G.combo + ' 콤보!', 0, -84, { lx: 36, c: Txt.FIRE });
             } else {
                 q.state = 'wrong'; G.combo = 0; P.act = 'idle'; Snd.play('wrong'); if (!G.wrong.some(w => w.english === q.word)) G.wrong.push(q.info); if (!G.missed.some(w => w.english === q.word)) G.missed.push(q.info);
             }
+            saveStreak(q.state === 'wrong' && G.shark ? 1 : 0);
         },
         next() { const q = P && P.q; if (!q) return; if (q.state === 'wrong' && q.t > 46 && G.hp > 0) { Snd.play('tap'); ask(q.f); } }
     };
     function quizTick() {
-        const q = P.q, f = q.f; q.t++;
+        const q = P.q, f = q.f; if (fadeThen) return; q.t++; if (q.state === 'ask') bakeSome(3);
         if (f.back) { const b = f.back, u = Math.min(1, ++b.t / 18); f.x = lerp(b.a, b.b, u * (2 - u)); f.y = -Math.sin(u * Math.PI) * 16; if (u >= 1) { f.y = 0; f.back = null; } }
         if (q.state === 'right') {
             if (q.t === 14) Snd.play('hit');
             q.ball = q.t >= 14 && q.t < 28 ? (q.t - 14) / 14 : -1; if (q.ball >= 0 && q.t % 2 === 0) P.bits.sparks(lerp(P.x + 24, f.x, q.ball), ballY(f, q.ball), 1, '#FF9AC8', 0.5);
             if (q.t === 28) {
                 f.hp--; q.hp = f.hp; P.shake = 12; Snd.play('boom'); P.bits.boom(f.x, f.t === 'boss' ? -60 : -24, 'fire', f.t === 'boss' ? 1.5 : 1.1); P.bits.sparks(f.x, -30, 12);
-                if (f.t === 'mob') { f.st = 'dead'; f.vy = -6; f.spin = 0; G.score += 50; pop('+50', f.x, -60, { c: Txt.GOLD }); const k = f.bonus ? 8 : 4; for (let i = 0; i < k; i++) P.bits.snack(f.x, -20, Math.floor(Math.random() * 8), -1.4 - i * 0.7 * 4 / k, -3.4 - (i % 4) * 0.5); G.snacks += k; if (f.bonus) pop('보너스 간식 두 배!', 0, -116, { lx: 36, c: Txt.POISON, life: 70 }); if (P.treat) { P.bits.sparks(P.treat.x, P.treat.y - 14, 12, '#FFB0D0', 2.4); P.treat = null; } }
+                if (f.t === 'mob') { f.st = 'dead'; f.vy = -6; f.spin = 0; const reward = G.shark ? 100 : 50; G.score += reward; pop('+' + reward, f.x, -60, { c: Txt.GOLD }); const k = f.bonus ? 8 : 4; for (let i = 0; i < k; i++) P.bits.snack(f.x, -20, Math.floor(Math.random() * 8), -1.4 - i * 0.7 * 4 / k, -3.4 - (i % 4) * 0.5); G.snacks += k; if (f.bonus) pop('보너스 간식 두 배!', 0, -116, { lx: 36, c: Txt.POISON, life: 70 }); if (P.treat) { P.bits.sparks(P.treat.x, P.treat.y - 14, 12, '#FFB0D0', 2.4); P.treat = null; } }
                 else { f.mood = 'hurt'; G.score += 20; }
             }
             if (q.t === 34) { P.act = 'cheer'; P.at = 0; }
             if (f.t === 'boss' && q.t === 74) f.mood = 'angry';
             if (q.t === 78) {
+                if (G.combo >= MAGIC && !G.shark) { q.t = 77; return go(startMagic); }
                 if (f.t === 'mob') { P.state = 'run'; P.act = 'run'; }
                 else if (f.hp <= 0) { G.score += 100; go(finale); }
                 else if (f.hp === 3 && !f.mid) { f.mid = true; go(() => { const keep = P; playScene(Scenes.bossMid, () => { P = keep; mode = 'play'; fadeA = 1; fadeTo = 0; ask(f); }, P.ride); }); }
@@ -308,7 +314,7 @@
         } else if (q.state === 'wrong') {
             f.lunge = q.t < 40 ? Math.sin(Math.min(1, q.t / 26) * Math.PI) * (f.t === 'boss' ? 26 : f.x - P.x - half() - 26) : 0; if (f.t === 'boss') f.mood = q.t < 30 ? 'wind' : 'angry';
             if (q.t === 14) {
-                const house = P.ride === 'house', d = f.bonus ? 5 : house ? 10 : 15; G.hp = Math.max(0, G.hp - d); P.act = 'hurt'; P.at = 0; P.shake = 14; Snd.play('hit'); P.bits.sparks(P.x + 14, -34, 8, '#FF7A7A'); pop('-' + d, 0, -100, { lx: 36, c: Txt.FIRE }); if (f.bonus) { if (!P.toldB) { P.toldB = 1; pop('괜찮아, 조금만 아파!', 0, -84, { lx: 36, c: Txt.ICE, life: 90 }); } } else if (house && !P.toldH) { P.toldH = 1; pop('화이트하우스가 막아 줬어!', 0, -84, { lx: 36, c: Txt.ICE, life: 90 }); }
+                const house = P.ride === 'house', d = f.bonus ? 5 : house ? 10 : 15; G.hp = Math.max(0, G.hp - d); P.act = 'hurt'; P.at = 0; P.shake = 14; Snd.play('hit'); P.bits.sparks(P.x + 14, -34, 8, '#FF7A7A'); pop('-' + d, 0, -100, { lx: 36, c: Txt.FIRE }); if (G.shark) slip(); if (f.bonus) { if (!P.toldB) { P.toldB = 1; pop('괜찮아, 조금만 아파!', 0, -84, { lx: 36, c: Txt.ICE, life: 90 }); } } else if (house && !P.toldH) { P.toldH = 1; pop('화이트하우스가 막아 줬어!', 0, -84, { lx: 36, c: Txt.ICE, life: 90 }); }
             }
             if (q.t === 44) { P.act = 'idle'; P.at = 0; }
             if (G.hp <= 0 && q.t === 100) go(gameOver);
@@ -323,7 +329,7 @@
         playScene(Scenes.ending, () => { R = { kind: 'win', perfect, age: 0 }; mode = 'result'; page = 0; fadeA = 1; fadeTo = 0; }, { snacks: G.snacks, perfect, ride: G.ride });
     }
     function gameOver() { record(false); R = { kind: 'over', age: 0 }; mode = 'result'; page = 0; P = null; fadeA = 1; fadeTo = 0; Snd.play('over'); }
-    function retry() { const c = JSON.parse(G.checkpoint), n = c.stage, keep = { dodged: G.dodged, dodgeTip: G.dodgeTip, ride: G.ride, met: G.met, chosen: G.chosen, tips: G.tips, total: G.total, right: G.right, maxCombo: G.maxCombo, wrong: G.wrong, missed: G.missed, frames: G.frames }; G = { ...newRun(), ...c, ...keep, hp: 100, combo: 0 }; R = null; toCard(n); }
+    function retry() { const c = JSON.parse(G.checkpoint), n = c.stage, keep = { dodged: G.dodged, dodgeTip: G.dodgeTip, ride: G.ride, met: G.met, chosen: G.chosen, tips: G.tips, total: G.total, right: G.right, maxCombo: G.maxCombo, wrong: G.wrong, missed: G.missed, frames: G.frames, combo: G.combo, shark: G.shark, slips: G.slips }; G = { ...newRun(), ...c, ...keep, hp: 100 }; R = null; toCard(n); }
     function record(win) { const L = store.get('records', []).filter(r => r.id !== G.id); L.push({ id: G.id, score: G.score, stage: G.stage, acc: accuracy(), snacks: G.snacks, win, at: Date.now() }); L.sort((a, b) => b.score - a.score); store.set('records', L.slice(0, 5)); }
     function quit() { if (P && G && G.total) record(false); go(toTitle); }
 
@@ -352,7 +358,7 @@
             else if (o.t === 'boss') GFX.spr(g, Mobs.boss(T / 7, o.mood, bossK()), x - Math.round(o.lunge || 0) + (o.mood === 'hurt' ? (T & 2 ? 1 : -1) : 0), oy);
         }
         if (P.g && P.g.peel) GFX.spr(g, Mobs.banana(), sx(P.g.peel.x), oy + Math.round(P.g.peel.y)); if (P.treat) GFX.spr(g, Mobs.treat(), sx(P.treat.x), oy + Math.round(P.treat.y));
-        if (P.q && P.q.ball >= 0 && P.state === 'quiz') { const u = P.q.ball; GFX.light(g, sx(lerp(P.x + 24, P.q.f.x, u)), oy + ballY(P.q.f, u), 14, '#FFB05A', 0.8); GFX.spr(g, Mobs.pingball(), sx(lerp(P.x + 24, P.q.f.x, u)), oy + ballY(P.q.f, u)); }
+        if (P.q && P.q.ball >= 0 && P.state === 'quiz') { const u = P.q.ball; GFX.light(g, sx(lerp(P.x + 24, P.q.f.x, u)), oy + ballY(P.q.f, u), 14, '#FFB05A', 0.8); GFX.spr(g, G.shark ? Shark.star(T >> 2) : Mobs.pingball(), sx(lerp(P.x + 24, P.q.f.x, u)), oy + ballY(P.q.f, u)); }
         P.bits.draw(g, -scroll, oy);
         g.restore();
         World.overlay(g, P.theme, scroll, T, W, H, H + 8 + Math.round(P.qs * 40));
@@ -371,20 +377,21 @@
         if (P.intro < 130 && !P.sw && run) { const a = clamp(Math.min(P.intro / 10, (130 - P.intro) / 14), 0, 1), L = UI.logo(World.name(P.n), { up: 1 }); g.globalAlpha = a; GFX.spr(g, L, W / 2, Math.round(H * 0.3 - (1 - a) * 12)); g.globalAlpha = 1; }
         if (run && P.friends.length && P.qs === 0) {
             const tip = !G.chosen && G.tips < 3 && P.intro > 150 && P.intro < 420; if (tip && P.intro === 151) G.tips++;
-            UI.chips(g, ['', ...P.friends], P.sw ? P.sw.to : P.ride, P.want, T, tip, paused || fadeThen ? null : choose);
+            UI.chips(g, ['', ...P.friends], P.sw ? P.sw.to : P.ride, P.want, T, tip, paused || fadeThen ? null : choose, G.shark);
         }
         // 처음 두 번은 첫 도둑이 다가올 때 알려 준다
         if (run && !P.q && !P.sw && (P.tipD || G.dodgeTip < 2) && !(P.friends.length && !G.chosen && P.intro < 420)) {
             const m = P.objs.find(o => o.t === 'mob' && o.st === 'walk');
-            if (m && m === P.objs.find(o => o.t === 'mob') && m.x - P.x < 270 && !P.objs.some(o => o.t === 'ob' && o.x > P.x && o.x < m.x)) { if (!P.tipD) { P.tipD = 1; G.dodgeTip++; } g.save(); if (P.friends.length) g.translate(clamp(Math.round(240 - W / 2), 0, 62), 0); UI.caption(g, '부딪히면 단어 문제, 점프하면 피하기!', W, UI.BAR + 8, { color: '#FFFFFF', font: 'r' }); g.restore(); }
+            if (m && m === P.objs.find(o => o.t === 'mob') && m.x - P.x < 270 && !P.objs.some(o => o.t === 'ob' && o.x > P.x && o.x < m.x)) { if (!P.tipD) { P.tipD = 1; G.dodgeTip++; } g.save(); if (P.friends.length) g.translate(clamp(Math.round(240 - W / 2), 0, 62), 0); UI.caption(g, '부딪히면 단어 문제, 점프하면 피하기!', W, UI.BAR + 23, { color: '#FFFFFF', font: 'r' }); g.restore(); }
         }
         if (P.clear > 10) { const p = clamp((P.clear - 10) / 12, 0, 1), L = UI.logo('STAGE ' + P.n + ' CLEAR!', { up: 1, hex: '#7AE04A', side: '#1E6A3A' }); GFX.spr(g, L, W / 2, Math.round(H * 0.32 - (1 - p) * 70)); if (P.clear > 40) UI.caption(g, P.healed ? '하트가 회복됐어요!' : '하트가 가득! 최고예요', W, Math.round(H * 0.32) + 24, { color: '#FFFFFF' }); }
-        if (P.q && P.qs > 0) { const e = P.qs * P.qs * (3 - 2 * P.qs), off = Math.round((1 - e) * (UI.quizBox(W, H).h + 4)); g.save(); g.translate(0, off); UI.quiz(g, P.q, W, H, T, P.qs >= 1 && !paused && !fadeThen ? onQuiz : null); g.restore(); }
+        if (P.q && P.qs > 0) { const e = P.qs * P.qs * (3 - 2 * P.qs), off = Math.round((1 - e) * (UI.quizBox(W, H).h + 4)); g.save(); g.translate(0, off); UI.quiz(g, P.q, G, W, H, T, P.qs >= 1 && !paused && !fadeThen ? onQuiz : null); g.restore(); }
         const last = P.n === LAST && P.q && P.q.f.t === 'boss';
+        if (!(P.g && P.g.line)) UI.streak(g, G, W, T, last);
         UI.hud(g, { hp: G.hp, stage: P.n, unit: unitLabel(P.n), score: G.score, snacks: G.snacks, prog: P.x / P.end, boss: last }, W, T, paused || fadeThen ? null : pause);
     }
     function drawHero(g, hx, oy) {
-        const id = riderId(P.ride), live = P.state === 'run' || P.state === 'gag', air = live && (P.y < P.floor0 || P.vy < 0), act = P.stun ? 'hurt' : air ? 'jump' : P.state === 'gag' && P.g.s < 0 ? 'run' : P.state === 'run' ? (P.v > 0.2 ? 'run' : 'idle') : P.state === 'clear' && P.clear < 24 ? 'run' : P.act;
+        const id = heroId(P.ride), live = P.state === 'run' || P.state === 'gag', air = live && (P.y < P.floor0 || P.vy < 0), act = P.stun ? 'hurt' : air ? 'jump' : P.state === 'gag' && P.g.s < 0 ? 'run' : P.state === 'run' ? (P.v > 0.2 ? 'run' : 'idle') : P.state === 'clear' && P.clear < 24 ? 'run' : P.act;
         const i = act === 'jump' ? (P.vy < -1.4 ? 0 : P.vy < 1.4 ? 1 : 2) : act === 'run' ? Heroes.stride(id, P.dist, 'run') : act === 'attack' ? Math.min(6, Math.floor(P.at / 4.4)) : act === 'hurt' ? Math.min(2, Math.floor(P.at / 9)) : Math.floor(P.at / (act === 'cheer' ? 5 : 9));
         GFX.shadow(g, hx, oy, (P.ride === 'house' ? 30 : P.ride ? 26 : 13) * clamp(1 + P.y / 170, 0.45, 1), 0.36); GFX.spr(g, Heroes.frame(id, act, i), hx, oy + Math.round(P.y));
         if (P.ride === 'house' && T % 24 === 0) P.bits.puff(P.x - 16, P.y - 66, 1);
@@ -396,7 +403,7 @@
             const off = lerp(q.a, q.b, e), moved = Math.abs(q.a - q.b) > 4, y = lerp(q.ya, q.yb, e) - (S.near && moved ? arc * 34 : 0), act = S.near ? (moved && u > 0.08 && u < 0.92 ? 'jump' : 'idle') : 'run';
             GFX.shadow(g, hx + off, oy, 28, 0.34); GFX.spr(g, Heroes.frame(q.id, act, act === 'run' ? Heroes.stride(q.id, P.dist + off, 'run') : act === 'jump' ? (u < 0.4 ? 0 : u < 0.6 ? 1 : 2) : 0), Math.round(hx + off), oy + Math.round(y));
         }
-        GFX.spr(g, Heroes.frame('cream', 'jump', u < 0.35 ? 0 : u < 0.65 ? 1 : 2), hx - 2, oy + Math.round(lerp(seat(S.from), seat(S.to), u) - arc * 44));
+        GFX.spr(g, Heroes.frame(heroId(''), 'jump', u < 0.35 ? 0 : u < 0.65 ? 1 : 2), hx - 2, oy + Math.round(lerp(seat(S.from), seat(S.to), u) - arc * 44));
     }
     function goalFlag(g, x, y) { const c = '#C8CCE0'; g.fillStyle = UI.INK; g.fillRect(x - 2, y - 74, 5, 76); g.fillStyle = c; g.fillRect(x - 1, y - 73, 3, 74); for (let i = 0; i < 40; i++) { const w = Math.round(Math.sin(i * 0.2 - T * 0.12) * 2); for (let j = 0; j < 4; j++) { g.fillStyle = ((i >> 3) + j) & 1 ? '#FFFFFF' : '#2A2450'; g.fillRect(x + 2 + i, y - 72 + j * 6 + w, 1, 6); } } g.fillStyle = '#FFC83A'; g.fillRect(x - 2, y - 78, 5, 5); }
 
@@ -408,7 +415,7 @@
         const pw = Math.min(W - 60, 460), x0 = (W - pw) / 2, y0 = Math.max(Math.round(H * 0.61), ty + 127), gap = Math.min(70, H - y0 - 26), at = i => { const r = Math.floor((i - 1) / 10), c = (i - 1) % 10; return [Math.round(x0 + (r ? 9 - c : c) / 9 * pw), Math.round(y0 + r * gap + Math.sin(i * 1.3) * 4)]; };
         for (let i = 1; i < LAST; i++) { const [a, b] = at(i), [c, d] = at(i + 1), k = Math.max(Math.abs(c - a), Math.abs(d - b)) / 6; for (let q = 0; q <= k; q++) { g.fillStyle = i < n ? '#FFC83A' : '#4A4080'; g.fillRect(Math.round(lerp(a, c, q / k)) - 1, Math.round(lerp(b, d, q / k)), 3, 2); } }
         for (let i = 1; i <= LAST; i++) { const [x, y] = at(i), c = UI.disc(i === LAST ? 11 : 8, i < n ? '#FFB62A' : i === n ? '#5AC24E' : i === LAST ? '#C2284A' : '#6A5FA8'); g.drawImage(c, x - (c.width >> 1), y - (c.height >> 1)); Txt.draw(g, String(i), x, y - 6, { font: 'b', align: 'center', color: '#FFFFFF', line: '#2A1A4A' }); }
-        const [px, py] = n > 1 ? [0, 1].map(k => lerp(at(n - 1)[k], at(n)[k], clamp((card.age - 16) / 40, 0, 1))) : at(1), walk = n > 1 && card.age > 16 && card.age < 56; GFX.spr(g, Heroes.frame('cream', walk ? 'walk' : 'cheer', Math.floor(card.age / 5)), Math.round(px), Math.round(py) - 7, n > 11 || (n > 10 && walk));
+        const [px, py] = n > 1 ? [0, 1].map(k => lerp(at(n - 1)[k], at(n)[k], clamp((card.age - 16) / 40, 0, 1))) : at(1), walk = n > 1 && card.age > 16 && card.age < 56; GFX.spr(g, Heroes.frame(heroId(''), walk ? 'walk' : 'cheer', Math.floor(card.age / 5)), Math.round(px), Math.round(py) - 7, n > 11 || (n > 10 && walk));
     }
 
     // 성적표와 게임 오버
@@ -420,7 +427,7 @@
         const y = 50, h = H - y - 44, lw = Math.min(196, Math.floor((W - 18) * 0.44)), x = Math.round((W - Math.min(W - 12, 580)) / 2), rw = Math.min(W - 12, 580) - lw - 6;
         UI.panel(g, x, y, lw, h, 'navy'); UI.panel(g, x + lw + 6, y, rw, h, 'paper');
         const acc = accuracy(), gr = grade(acc), rows = [['점수', String(G.score)], ['정답률', acc + '% (' + G.right + '/' + G.total + ')'], ['최고 콤보', G.maxCombo + ' 콤보'], ['되찾은 간식', G.snacks + '개'], win ? ['플레이 시간', clock(G.frames)] : ['도착한 곳', 'STAGE ' + G.stage]];
-        let yy = y + 10; if (win) { const c = UI.disc(17, gr[2]); g.drawImage(c, x + 12, yy); Txt.draw(g, gr[0], x + 30, yy + 11, { font: 'L', align: 'center', scale: 1, color: '#FFFFFF', line: '#3A1A2A' }); Txt.draw(g, '오늘의 등급', x + 56, yy + 2, { font: 'r', color: '#B8B0E8' }); Txt.draw(g, gr[1], x + 56, yy + 17, { font: 'L', color: Txt.GOLD, line: UI.INK }); yy += 44; } else { GFX.spr(g, Heroes.frame('cream', 'sad', Math.floor(T / 16)), x + 26, yy + 66); Txt.draw(g, '괜찮아,', x + 52, yy + 14, { font: 'L', color: '#FFFFFF', line: UI.INK }); Txt.draw(g, '다시 하면 돼!', x + 52, yy + 33, { font: 'L', color: '#FFFFFF', line: UI.INK }); yy += 74; }
+        let yy = y + 10; if (win) { const c = UI.disc(17, gr[2]); g.drawImage(c, x + 12, yy); Txt.draw(g, gr[0], x + 30, yy + 11, { font: 'L', align: 'center', scale: 1, color: '#FFFFFF', line: '#3A1A2A' }); Txt.draw(g, '오늘의 등급', x + 56, yy + 2, { font: 'r', color: '#B8B0E8' }); Txt.draw(g, gr[1], x + 56, yy + 17, { font: 'L', color: Txt.GOLD, line: UI.INK }); yy += 44; } else { GFX.spr(g, Heroes.frame(heroId(''), 'sad', Math.floor(T / 16)), x + (G.shark ? 29 : 26), yy + 66); const tx = x + (G.shark ? 60 : 52); Txt.draw(g, '괜찮아,', tx, yy + 14, { font: 'L', color: '#FFFFFF', line: UI.INK }); Txt.draw(g, '다시 하면 돼!', tx, yy + 33, { font: 'L', color: '#FFFFFF', line: UI.INK }); yy += 74; }
         const step = clamp(Math.floor((y + h - 8 - yy) / rows.length), 13, 20); rows.forEach(([a, b], i) => { Txt.draw(g, a, x + 12, yy + i * step, { font: 'b', color: '#B8B0E8', line: UI.INK }); Txt.draw(g, b, x + lw - 12, yy + i * step, { font: 'b', align: 'right', color: '#FFFFFF', line: UI.INK }); });
         // 다시 볼 단어
         const wx = x + lw + 18, ww = rw - 24, list = G.missed, items = list.map(w => { const e = Txt.width(w.english, 'b') + 8; return { w, L: Txt.wrap(UI.plain(w.korean), ww - Math.max(e, 78), 'r').slice(0, 2), e: Math.max(e, 78) }; });
@@ -434,6 +441,25 @@
         else { UI.button(g, 'retry', '이 스테이지 다시 도전', W / 2 - 138, by, 190, 32, 'green', live && (() => go(retry)), { font: 'L' }); UI.button(g, 'home', '처음 화면', W / 2 + 64, by + 4, 74, 24, 'steel', live && (() => go(toTitle))); }
     }
 
+    // ---------- 10문제 연속 정답 변신 ----------
+    // 문제를 읽는 동안과 이동 지도에서 조금씩 미리 구워 두어 장면이 끊기지 않게 한다
+    let bake = [], baked = '';
+    function bakeMagic() {
+        const key = [W, H, friendsAt(G.stage).join()].join(); if (baked === key) return; baked = key; bake = Transform.jobs(W, H);
+        for (const r of ['', ...friendsAt(G.stage)]) for (const [a, k] of ACTS) for (let i = 0; i < Math.min(k, Heroes.frames('shark' + (r ? '+' + r : ''), a)); i++) bake.push(() => Heroes.frame('shark' + (r ? '+' + r : ''), a, i));
+    }
+    function bakeSome(ms) { const t0 = performance.now(); while (bake.length && performance.now() - t0 < ms) bake.shift()(); }
+    const CUES = [[0, 'magic'], [Transform.T.wrap, 'swish'], [Transform.T.close, 'swish'], [Transform.T.cuts, 'pick'], [Transform.T.cuts + 42, 'pick'], [Transform.T.cuts + 84, 'pick'], [Transform.T.bloom, 'bloom'], [Transform.T.pose, 'clear']];
+    function startMagic() { bakeMagic(); magic = { t: 0, keep: P }; P = null; mode = 'magic'; fadeA = 1; fadeTo = 0; }
+    function updateMagic() {
+        if (bake.length) { fadeA = 1; bakeSome(12); return; }
+        for (const [t, s] of CUES) if (t === magic.t) Snd.play(s); if (++magic.t >= Transform.LEN) go(endMagic);
+    }
+    function endMagic() { P = magic.keep; magic = null; mode = 'play'; G.shark = true; G.slips = 0; saveStreak(); P.act = 'cheer'; P.at = 0; pop('귀요미 크림이 변신!', 0, -120, { lx: 36, c: Txt.ICE, life: 90 }); }
+    // 변신 중에 틀린 횟수를 세고, 세 번째에는 별가루가 흩어지며 평소 모습으로 돌아온다
+    function slip() { if (++G.slips >= SLIPS) revert(); else pop(`변신 기회 ${SLIPS - G.slips}번 남았어요`, 0, -84, { lx: 36, c: Txt.ICE, life: 90 }); saveStreak(); }
+    function revert() { G.shark = false; G.slips = 0; Snd.play('revert'); for (const c of ['#8CCDF0', '#F58CA6', '#FFD65A']) P.bits.sparks(P.x, P.y - 40, 10, c, 2.6); P.bits.dust(P.x, P.y, 10, 0.2); pop('변신이 풀렸어요', 0, -84, { lx: 36, c: Txt.ICE, life: 90 }); }
+
     // 타이틀
     function drawTitle(g) {
         Scenes.title(g, T, W, H); const s = store.get('save'), live = !menu && !fadeThen, y = H - 38;
@@ -442,14 +468,15 @@
         btn('rec', '기록', 54, 'violet', () => { menu = 'records'; Snd.play('tap'); }); btn('help', '도움말', 60, 'blue', () => { menu = 'help'; Snd.play('tap'); });
         let x = Math.round(W / 2 - (L.reduce((a, q) => a + q[2] + 10, -10)) / 2); for (const [id, label, w, style, fn, o] of L) { UI.button(g, id, label, x, y, w, 32, style, live && fn, o); x += w + 10; }
     }
-    const HELP = [['jump', '화면 아무 곳이나 누르면 점프! 키위를 타면 공중에서 한 번 더 뛸 수 있어요.'], ['quiz', '도둑과 부딪히면 단어 문제! 점프로 피해도 장난꾸러기 도둑이 스테이지마다 세 번은 꼭 따라와요.'], ['heart', '답이 아니면 하트가 줄고, 스테이지를 깨면 하나 돌아와요. 놓친 단어는 다시 나와요.'], ['ride', '친구를 만난 뒤에는 왼쪽 위 얼굴을 눌러 골라 타요. 화이트하우스는 하트가 덜 줄어요.'], ['key', '키보드: 스페이스 점프, 1~3 골라 타기, 1~4 답 고르기, 엔터 제출, ESC 쉬기']];
+    const HELP = [['jump', '화면 아무 곳이나 누르면 점프! 키위를 타면 공중에서 한 번 더 뛸 수 있어요.'], ['quiz', '도둑과 부딪히면 단어 문제! 점프로 피해도 장난꾸러기 도둑이 스테이지마다 세 번은 꼭 따라와요.'], ['heart', '답이 아니면 하트가 줄고, 스테이지를 깨면 하나 돌아와요. 놓친 단어는 다시 나와요.'], ['magic', '10문제를 잇달아 맞히면 귀요미 크림이로 변신! 점수가 두 배예요. 세 번 틀리면 원래 모습으로 돌아와요.'], ['ride', '친구를 만난 뒤에는 왼쪽 위 얼굴을 눌러 골라 타요. 화이트하우스는 하트가 덜 줄어요.'], ['key', '키보드: 스페이스 점프, 1~3 골라 타기, 1~4 답 고르기, 엔터 제출, ESC 쉬기']];
     function drawHelp(g) {
-        UI.dim(g, W, H, 0.6); const w = Math.min(W - 16, 500), h = Math.min(H - 12, 250), x = Math.round((W - w) / 2), y = Math.round((H - h) / 2); UI.panel(g, x, y, w, h, 'navy'); Txt.draw(g, '도움말', W / 2, y + 8, { font: 'L', align: 'center', color: Txt.GOLD, line: UI.INK });
+        UI.dim(g, W, H, 0.6); const w = Math.min(W - 16, 500), h = Math.min(H - 8, 270), x = Math.round((W - w) / 2), y = Math.round((H - h) / 2); UI.panel(g, x, y, w, h, 'navy'); Txt.draw(g, '도움말', W / 2, y + 8, { font: 'L', align: 'center', color: Txt.GOLD, line: UI.INK });
         const step = Math.floor((h - 66) / HELP.length); HELP.forEach(([k, s], i) => {
             const yy = y + 30 + i * step, cy = yy + Math.round(step / 2);
             if (k === 'heart') { GFX.spr(g, Mobs.heart(2), x + 24, cy); GFX.spr(g, Mobs.heart(0), x + 41, cy); }
             else if (k === 'jump') { GFX.spr(g, Mobs.snack('donut'), x + 22, cy + 11); GFX.spr(g, Mobs.snack('candy'), x + 42, cy + 4); }
             else if (k === 'ride') { UI.panel(g, x + 16, cy - 15, 32, 29, 'gold', { flat: 1 }); g.drawImage(Heroes.badge('kiwi'), x + 17, cy - 14); }
+            else if (k === 'magic') { g.save(); g.beginPath(); g.rect(x + 14, cy - 15, 38, 30); g.clip(); g.drawImage(Shark.portrait('happy', 'smile'), x + 33 - 40, cy - 50); g.restore(); }
             else { const L = { quiz: '1', key: 'ESC' }[k]; UI.panel(g, x + 14, cy - 10, 37, 20, { quiz: 'blue', key: 'steel' }[k], { flat: 1 }); Txt.draw(g, L, x + 33, cy - 7, { font: k === 'key' ? 'b' : 'L', align: 'center', color: '#FFFFFF', line: UI.INK }); }
             const L = Txt.wrap(s, w - 84, 'b'); L.forEach((l, j) => Txt.draw(g, l, x + 66, cy - Math.round(L.length * 7) + j * 14, { font: 'b', color: '#FFFFFF', line: UI.INK }));
         });
@@ -485,12 +512,15 @@
             if (!card.jobs.length && !World.prepare(World.theme(card.n), W, H, fy())) card.ready = true;
             if (card.ready && card.age > (card.n > 1 ? 105 : 80)) go(cardDone);
         } else if (mode === 'play' && P) updatePlay();
+        else if (mode === 'magic' && magic && !fadeThen) updateMagic();
         else if (mode === 'result') R.age++;
     }
     function draw() {
         const g = Display.g;
         if (mode === 'load') { g.fillStyle = '#0A0618'; g.fillRect(0, 0, W, H); return; }
-        if (mode === 'title') drawTitle(g); else if (mode === 'scene' && stage) { stage.draw(g); if (!fadeThen && stage.dark < 1) UI.button(g, 'skip', '건너뛰기', W - 66, 7, 60, 22, 'steel', () => { Snd.play('tap'); go(endScene); }, { pad: 5 }); }
+        if (mode === 'title') drawTitle(g);
+        else if (mode === 'magic' && magic) { Transform.draw(g, W, H, Math.min(magic.t, Transform.LEN - 1)); if (!fadeThen) UI.button(g, 'skip', '건너뛰기', W - 66, 7, 60, 22, 'steel', () => { Snd.play('tap'); go(endMagic); }, { pad: 5 }); }
+        else if (mode === 'scene' && stage) { stage.draw(g); if (!fadeThen && stage.dark < 1) UI.button(g, 'skip', '건너뛰기', W - 66, 7, 60, 22, 'steel', () => { Snd.play('tap'); go(endScene); }, { pad: 5 }); }
         else if (mode === 'card' && card) drawCard(g); else if (mode === 'play' && P) drawPlay(g); else if (mode === 'result' && R) drawResult(g);
         if (paused) drawPause(g); if (menu === 'help') drawHelp(g); else if (menu === 'records') drawRecords(g);
         if (fadeA > 0) drawFade(g, W, H, fadeA);
@@ -522,6 +552,7 @@
             if (fadeThen) return;
             if (mode === 'title') { if (k === 'Enter' || k === 'Space') { Snd.play('start'); go(store.get('save') ? resume : startNew); } else if (k === 'KeyH') menu = 'help'; }
             else if (mode === 'scene' && stage) { if ((k === 'Enter' || k === 'Space') && !e.repeat) stage.tap(); else if (k === 'Escape') go(endScene); }
+            else if (mode === 'magic') { if (k === 'Escape') go(endMagic); }
             else if (mode === 'play' && P) {
                 if (k === 'Escape') return pause(); if (k === 'KeyH') { paused = true; menu = 'help'; return; }
                 if (P.state === 'quiz' && P.qs >= 1) { const n = /^(Digit|Numpad)([1-4])$/.exec(k); if (n) onQuiz.pick(+n[2] - 1); else if (k === 'Enter' || (k === 'Space' && P.q.state === 'wrong' && !e.repeat)) { if (P.q.state === 'ask') onQuiz.submit(); else onQuiz.next(); } }
@@ -530,11 +561,11 @@
         });
         document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
     }
-    function resized(w, h) { W = w; H = h; World.clear(); if (stage) { stage.W = w; stage.H = h; } }
+    function resized(w, h) { W = w; H = h; World.clear(); baked = ''; bake = []; if (stage) { stage.W = w; stage.H = h; } }
 
     Display.init(document.getElementById('gameCanvas')); W = Display.W; H = Display.H; Display.onResize(resized); bind();
     // 화면 캡처 시험에서 원하는 장면을 바로 열기 위한 손잡이
-    window.Game = { get mode() { return mode; }, get P() { return P; }, get G() { return G; }, get stage() { return stage; }, set(o) { G = { ...newRun(), ...o }; }, begin, toCard, scene: (k, arg, then) => playScene(Scenes[k], then || toTitle, arg), result(kind, perfect) { R = { kind, perfect, age: 0 }; mode = 'result'; page = 0; fadeA = 1; fadeTo = 0; }, step(n) { for (let i = 0; i < n; i++) update(); draw(); }, tapAt, quiz: onQuiz, pause, jump, choose, startGag };
+    window.Game = { get mode() { return mode; }, get P() { return P; }, get G() { return G; }, get stage() { return stage; }, set(o) { G = { ...newRun(), ...o }; }, begin, toCard, scene: (k, arg, then) => playScene(Scenes[k], then || toTitle, arg), result(kind, perfect) { R = { kind, perfect, age: 0 }; mode = 'result'; page = 0; fadeA = 1; fadeTo = 0; }, step(n) { for (let i = 0; i < n; i++) update(); draw(); }, tapAt, quiz: onQuiz, pause, jump, choose, startGag, startMagic };
     Txt.load().then(() => { toTitle(); fadeA = 1; });
     requestAnimationFrame(t => { last = t; frame(t); });
 })();

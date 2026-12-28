@@ -94,7 +94,7 @@ const Heroes = (() => {
     function head(eye, mouth, K = 1) {
         const key = [eye, mouth, K].join();
         if (headCache.has(key)) return headCache.get(key);
-        const H = HAIR, s = K === 1 ? new Sculpt(56, 56, 26, 30) : new Sculpt(72, 80, 36, 50, K);
+        const H = HAIR, s = K === 1 ? new Sculpt(56, 56, 26, 30) : K < 2 ? new Sculpt(72, 80, 36, 50, K) : new Sculpt(40 * K, 46 * K, 20 * K, 27 * K, K);
         s.blob(SKIN, [[-10, -6], [-10.4, 2], [-7.4, 8.6], [-1, 11.8], [3.6, 12], [8.6, 9.6], [11.8, 4], [12, -4], [8, -11], [-4, -12]], { inflate: 10, bulge: 0.5, lift: 0.5 });
         for (const [x, y, n] of [[-5, 7, 4], [9, 6, 3]]) for (let i = 0; i < n; i++) { s.dot(PINK, i === 1 ? 5 : 4, x + i, y, { on: 1 }); if (i < n - 1) s.dot(PINK, 4, x + i, y + 1, { on: 1 }); }
         const key2 = { K: [INK, 0], D: [EYE, 1], M: [EYE, 3], L: [EYE, 5], W: [WHITE, 6], w: [WHITE, 5], s: [LIP, 1], r: [MOUTH, 2], p: [TONGUE, 4] };
@@ -158,8 +158,8 @@ const Heroes = (() => {
 
     // 자세 p: by 몸 높이, lean 기울기, head [x,y], ff/fb 가까운/먼 발, hf/hb 가까운/먼 손(어깨 기준), sway 머리카락, skirt 조끼자락
     const LEG = 13, TOR = 11;
-    function cream(p) {
-        const s = new Sculpt(104, 104, 46, 96);
+    function cream(p, K = 1) {                                          // K=2: 변신, 타이틀용 큰 그림
+        const s = new Sculpt(104 * K, 104 * K, 46 * K, 96 * K, K);
         const H = HAIR, by = p.by || 0, lean = p.lean || 0, sw = p.sway || 0, up = p.hairUp || 0;
         const hipX = p.hipX || 0, hipY = -LEG + by, chX = hipX + lean, chY = hipY - TOR + 2.6;
         const hx = Math.round(chX + 1 + (p.head ? p.head[0] : 0)), hy = Math.round(chY - 12.4 + (p.head ? p.head[1] : 0));
@@ -217,7 +217,7 @@ const Heroes = (() => {
 
         if (p.armBOver) hands.b = arm(shB, hb, false);
         if (!p.armFOver) hands.f = arm(shF, hf, true);
-        s.stampOn(head(p.eye || 'n', p.mouth || 'n'), hx, hy);
+        s.stampOn(head(p.eye || 'n', p.mouth || 'n', K), hx * K, hy * K);
         ITEM.fishRod(s, hx, hy, -sw * 0.16 - lean * 0.05, 0);
         if (p.armFOver) hands.f = arm(shF, hf, true);
         if (p.itemFront) p.itemFront(s, hands.f, hx, hy);
@@ -331,7 +331,7 @@ const Heroes = (() => {
         const bricks = (x, y) => { const yy = Math.floor(y - ry), xx = Math.floor(x); return ((yy % 3) + 3) % 3 === 0 ? 2 : (((xx + (Math.floor(yy / 3) & 1) * 2) % 5) + 5) % 5 === 0 ? 2 : 4.4 - (x + 20) * 0.12; };
         box(s, BRICK, -20, -62 + ry, -13, -42 + ry, bricks); box(s, BRICK, -21.4, -65 + ry, -11.6, -62 + ry, (x, y) => y < -64 + ry ? 5.4 : 3.6);
         // 크림이는 난간 안쪽에 서 있고 허리 아래는 난간과 지붕에 가린다
-        if (p.rider) { const R = creamSwing(p.rider); s.stampOn(R, p.riderX || 2, -46 + ry); s.riderHands = R.hands; }
+        if (p.rider) { const R = (p.riderDraw || creamSwing)(p.rider); s.stampOn(R, p.riderX === undefined ? 2 : p.riderX, (p.riderY || -46) + ry); s.riderHands = R.hands; }
         // 지붕: 기와 줄무늬 사다리꼴 + 처마
         const rTop = -52 + ry, rBot = -37 + ry;
         s._fill(ROOF, -30, rTop, 30, rBot, (x, y) => {
@@ -468,8 +468,8 @@ const Heroes = (() => {
         'cream+house': { A: HOUSE, make: (p, act, i) => house({ ...p, rider: rider(act, i, false) }) }
     };
     // 치켜들거나 휘두르는 라켓(swing: 각도)은 머리카락보다 앞에 온다
-    function creamSwing(p) {
-        const s = cream(p);
+    function creamSwing(p, K = 1) {
+        const s = cream(p, K);
         if (p.wand !== undefined) { const h = s.hands.b, a = p.wand * D, c = Math.cos(a), n = Math.sin(a); s.limb(ramp('#C98A4A'), h[0] - c * 3, h[1] - n * 3, 1.1, h[0] + c * 17, h[1] + n * 17, 0.8); s.ball(ramp('#E8485A'), h[0] + c * 18, h[1] + n * 18, 1.7); s.ball(SKIN, h[0], h[1], 2.5, 2.4, { ao: 0.4 }); }
         if (p.swing === undefined) return s;
         ITEM.paddle(s, s.hands.b, p.swing * D); s.ball(SKIN, s.hands.b[0], s.hands.b[1], 2.5, 2.4, { ao: 0.4 });
@@ -492,6 +492,12 @@ const Heroes = (() => {
         }
         return c;
     }
+    // 큰 크림이 (K배로 세밀하게 조각)
+    function big(act, i = 0, K = 2) {
+        const A = CREAM[act], n = wrap(i, A.n), key = 'big' + act + n + K;
+        if (!cache.has(key)) cache.set(key, creamSwing({ ...A.f(n / A.n, n), itemMid: null }, K).bake());
+        return cache.get(key);
+    }
     const frames = (id, act) => (SETS[id].A[act] || SETS[id].A.idle).n;
     // 이동 거리(px)에 맞는 걷기 프레임. 발이 미끄러지지 않는다
     const stride = (id, dist, act = 'walk') => { const A = SETS[id].A[act]; return Math.floor(((dist / (4 * A.S)) % 1 + 1) % 1 * A.n); };
@@ -505,5 +511,6 @@ const Heroes = (() => {
         portCache.set(k, c); return c;
     }
 
-    return { frame, frames, stride, badge, portrait, kiwiFace, houseFace, cream, kiwi, house, ITEM, step, joint, SKIN, WHITE, INK, GOLD };
+    const register = (id, A, make) => { SETS[id] = { A, make }; };
+    return { register, KIWI, HOUSE, frame, big, frames, stride, badge, portrait, kiwiFace, houseFace, cream, kiwi, house, ITEM, step, joint, SKIN, WHITE, INK, GOLD };
 })();
