@@ -20,7 +20,7 @@ class Bits {
         for (const b of this.list) {
             const x = Math.round(b.x + ox), y = Math.round(b.y + oy), p = b.age / b.life;
             if (b.k === 'boom') GFX.spr(g, Mobs.FX.boom(p * 10, b.hue, b.size), x, y);
-            else if (b.k === 'dust') { const r = Math.max(1, Math.round(b.r * (1 + p) * (p > 0.6 ? 1.6 - p : 1))); g.fillStyle = p < 0.4 ? '#FFFFFF' : '#E4DCEC'; g.globalAlpha = 0.8 - p * 0.6; for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r + r * 0.6 - j * j)); g.fillRect(x - w, y + j, w * 2 + 1, 1); } g.globalAlpha = 1; }
+            else if (b.k === 'dust') { const r = Math.max(1, Math.round(b.r * (1 + p) * (p > 0.6 ? 1.6 - p : 1))); g.fillStyle = b.hex || (p < 0.4 ? '#FFFFFF' : '#E4DCEC'); g.globalAlpha = 0.8 - p * 0.6; for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r + r * 0.6 - j * j)); g.fillRect(x - w, y + j, w * 2 + 1, 1); } g.globalAlpha = 1; }
             else if (b.k === 'spark') GFX.spr(g, Mobs.FX.spark(p * 4, b.hex), x, y);
             else if (b.k === 'conf') { g.fillStyle = b.hex; const f = Math.floor(b.age / 7 + b.s) % 3; g.fillRect(x, y, f === 0 ? 3 : 2, f === 1 ? 1 : 3); }
             else if (b.k === 'snack') { if (p < 0.7 || Math.floor(b.age / 3) % 2) GFX.spr(g, Mobs.snack(b.id), x, y); }

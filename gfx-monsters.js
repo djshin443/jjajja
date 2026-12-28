@@ -253,6 +253,9 @@ const Mobs = (() => {
         macaron(s) { const M = ramp('#C89AF4'); s.ball(M, 0, -4, 8, 4); s.limb(WHITE, -6.4, -7, 1.4, 6.4, -7, 1.4, { ao: 0.4 }); s.ball(M, 0, -10.6, 8, 5, { cut: (x, y) => y < -8 }); s.tone(1.4, -5, -13, 0, -15); }
     };
     const snack = k => { const n = SNACKS[mod(typeof k === 'number' ? k : SNACKS.indexOf(k), SNACKS.length)]; return memo('sn' + n, () => { const s = new Sculpt(28, 28, 14, 24); SN[n](s); return s.bake(); }); };
+    // 도둑의 장난 소품: 딸기 케이크, 바나나 껍질
+    const treat = () => memo('treat', () => { const s = new Sculpt(40, 40, 20, 35), W = ramp('#FFF4EA', { contrast: 0.7 }), Y = ramp('#F6CE7C'), S = ramp('#FF8FB8'); s.ball(ramp('#D8E0F4'), 0, -1.6, 15, 3); s._fill(Y, -11, -13, 11, -2, x => Math.abs(x) > 11 ? null : 5 - (x + 11) / 11 * 1.1); s._fill(S, -11, -9, 11, -7, x => Math.abs(x) > 11 ? null : 4 - (x + 11) / 14); s.ball(W, 0, -14, 12, 4.4, { lift: 0.6 }); for (const [x, d] of [[-9, 4], [-4, 2], [1, 5], [6, 3], [10, 4]]) s.limb(W, x, -13, 2, x, -13 + d, 1.7, { ao: 0.6 }); for (const x of [-6, 6]) s.ball(W, x, -18, 3, 2.6); s.ball(RED, 0, -21, 4.2, 4.6); s.dot(ramp('#6CC24A'), 5, -1, -26); s.dot(ramp('#6CC24A'), 4, 1, -26); s.dot(WHITE, 6, -2, -22); return s.bake(); });
+    const banana = () => memo('banana', () => { const s = new Sculpt(36, 26, 18, 22), Y = ramp('#FFD83A', { contrast: 1.05 }), I = ramp('#FFF3C0', { contrast: 0.7 }); s.limb(Y, 0, -11, 2.6, -11, -2, 1.8); s.limb(Y, 0, -11, 2.6, 11, -2, 1.8); s.limb(I, 0, -10, 2.4, -3.4, -1, 1.6); s.limb(Y, 1, -10, 2.4, 4.6, -1, 1.7); s.limb(Y, 0, -11, 2.6, 0.6, -15, 1.5); s.dot(ramp('#6A4A22'), 2, 0, -17); s.dot(ramp('#6A4A22'), 2, 1, -17); return s.bake(); });
     // 히든 엔딩의 3단 케이크
     const cake = () => memo('cake', () => {
         const s = new Sculpt(116, 126, 58, 118), W = ramp('#FFF4EA', { contrast: 0.7 }), P = ramp('#FF8FB8'), tier = (y, w, h, hex) => { const C = ramp(hex, { contrast: 0.85 }); s.ball(C, 0, y, w, w * 0.2); s._fill(C, -w, y - h, w, y, x => Math.abs(x) > w ? null : 5 - (x + w) / w * 1.1); s.ball(W, 0, y - h, w, w * 0.2, { ao: 0, lift: 0.6 }); for (let i = -4; i <= 4; i++) { const x = i * w / 4.4; s.limb(W, x, y - h + 3, w * 0.12, x, y - h + 6 + (i & 1) * 5, w * 0.1, { ao: 0.6 }); } for (let i = -5; i <= 5; i++) s.ball(P, i * w / 5.4, y + (1 - Math.abs(i) / 7) * w * 0.16, 3.4, 3); };
@@ -321,5 +324,5 @@ const Mobs = (() => {
         },
     };
 
-    return { letter, MOB_S, boss, BOSS_N, bossPortrait, mini, MINI, miniPortrait, ufo, snack, SNACKS, cake, trophy, paper, obstacle, OB, pingball, heart, FX, strokes, glyph, star, GLYPH, LOOK };
+    return { letter, MOB_S, boss, BOSS_N, bossPortrait, mini, MINI, miniPortrait, ufo, snack, SNACKS, treat, banana, cake, trophy, paper, obstacle, OB, pingball, heart, FX, strokes, glyph, star, GLYPH, LOOK };
 })();

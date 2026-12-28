@@ -184,6 +184,14 @@ const UI = (() => {
         Txt.draw(g, str, W / 2, y + (f === 'L' ? 6 : 6), { font: f, align: 'center', color: o.color || Txt.GOLD, line: INK, alpha: o.alpha });
     }
 
+    // 말풍선: (x, y)는 꼬리 끝, 말하는 이의 머리 위
+    function speech(g, str, x, y, W, age = 99) {
+        const w = Txt.width(str, 'r') + 16, h = 21, bx = Math.round(clamp(x - w / 2, 4, W - w - 4)), by = Math.round(Math.max(BAR + 4, y - h - 6) + (age < 6 ? (6 - age) * 1.2 : 0)), tx = clamp(Math.round(x), bx + 9, bx + w - 9);
+        panel(g, bx, by, w, h, 'paper', { flat: 1 });
+        for (let i = 0; i < 6; i++) { g.fillStyle = INK; g.fillRect(tx - 6 + i, by + h - 1 + i, 13 - i * 2, 1); if (i < 5) { g.fillStyle = '#F2E6CC'; g.fillRect(tx - 5 + i, by + h - 2 + i, 11 - i * 2, 1); } }
+        Txt.draw(g, str, bx + 8, by + 5, { font: 'r', color: '#4A2C5E' });
+    }
+
     const discs = new Map();
     function disc(r, hex, k = 1) {
         const key = r + hex; if (discs.has(key)) return discs.get(key);
@@ -237,7 +245,7 @@ const UI = (() => {
             const x = Math.round(W / 2);
             Txt.draw(g, q.word, x, my - (B.sh < 38 ? 13 : 16), { font: B.sh < 38 ? 'b' : 'L', scale: 2, align: 'center', color: Txt.GOLD, line: INK });
             // 왼쪽: 품사 힌트, 오른쪽: 상대
-            Txt.draw(g, q.review ? '오답 노트' : '이 단어의 뜻은?', 13, my - 13, { font: 'b', color: q.review ? '#FFB0C8' : '#D8D2FF', line: INK });
+            Txt.draw(g, q.bonus ? '보너스 문제!' : q.review ? '오답 노트' : '이 단어의 뜻은?', 13, my - 13, { font: 'b', color: q.bonus ? '#FFE36B' : q.review ? '#FFB0C8' : '#D8D2FF', line: INK });
             Txt.draw(g, posName(q.pos), 13, my + 2, { font: 'b', color: Txt.ICE, line: INK });
             Txt.draw(g, q.name, W - 13, my - 13, { font: 'b', align: 'right', color: '#FFB26A', line: INK });
             const n = q.maxHp, cw = 11; for (let i = 0; i < n; i++) { const hx = W - 13 - (n - i) * cw + 1; g.fillStyle = INK; g.fillRect(hx - 1, my + 3, cw, 9); g.fillStyle = i < q.hp ? '#C8303E' : '#3A3266'; g.fillRect(hx, my + 4, cw - 2, 7); if (i < q.hp) { g.fillStyle = '#FF7A6A'; g.fillRect(hx, my + 4, cw - 2, 2); } }
@@ -306,5 +314,5 @@ const UI = (() => {
         const p = age < 6 ? Math.round((6 - age) * 1.2) : 0; g.drawImage(c, Math.round(x) - 13, Math.round(y) - 25 + p);
     }
 
-    return { STYLES, INK, BAR, panel, logo, button, chips, pressed, hit, flip, pick, hover, star, gauge, hud, quiz, quizBox, quizFeet, plain, fit, posName, toast, dialog, total, speed, boxH, boxTop, caption, disc, dim, emote, cookie, WHO };
+    return { STYLES, INK, BAR, panel, logo, button, chips, pressed, hit, flip, pick, hover, star, gauge, hud, quiz, quizBox, quizFeet, plain, fit, posName, toast, dialog, speech, total, speed, boxH, boxTop, caption, disc, dim, emote, cookie, WHO };
 })();
