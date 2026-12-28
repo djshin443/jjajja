@@ -42,8 +42,8 @@
     function startNew() { G = newRun(); playScene(Scenes.opening, () => toCard(1)); }
     function resume() { const s = store.get('save'); if (!s) return startNew(); G = { ...newRun(), ...s, hp: 100 }; if (G.combo >= MAGIC) G.shark = true; toCard(G.stage); }     // 변신 장면을 보다가 껐어도 변신은 받는다
     const save = () => store.set('save', { ...G, checkpoint: null });
-    // 스테이지 도중에 끄고 나가도 이어지도록, 답을 낼 때마다 연속 정답과 변신만 저장 자료에 덧쓴다
-    function saveStreak() { const s = store.get('save'); if (s) store.set('save', { ...s, combo: G.combo, maxCombo: G.maxCombo, shark: G.shark, slips: G.slips }); }
+    // 스테이지 도중에 끄고 나가도 이어지도록, 답을 낼 때마다 연속 정답과 변신만 저장 자료에 덧쓴다. more: 틀렸지만 화면에서는 아직 세지 않은 횟수
+    function saveStreak(more = 0) { const s = store.get('save'), slips = G.slips + more, shark = G.shark && slips < SLIPS; if (s) store.set('save', { ...s, combo: G.combo, maxCombo: G.maxCombo, shark, slips: shark ? slips : 0 }); }
 
     // 이동 지도: 다음 배경과 캐릭터 그림을 미리 준비하는 시간이기도 하다
     function toCard(n) {
@@ -287,7 +287,7 @@
             } else {
                 q.state = 'wrong'; G.combo = 0; P.act = 'idle'; Snd.play('wrong'); if (!G.wrong.some(w => w.english === q.word)) G.wrong.push(q.info); if (!G.missed.some(w => w.english === q.word)) G.missed.push(q.info);
             }
-            saveStreak();
+            saveStreak(q.state === 'wrong' && G.shark ? 1 : 0);
         },
         next() { const q = P && P.q; if (!q) return; if (q.state === 'wrong' && q.t > 46 && G.hp > 0) { Snd.play('tap'); ask(q.f); } }
     };
