@@ -113,6 +113,7 @@ const GFX = (() => {
     class Sculpt {
         // K: 같은 도형을 K배 해상도로 조각 (대화창 초상화용)
         constructor(w, h, ox = 0, oy = 0, K = 1) {
+            w = Math.ceil(w); h = Math.ceil(h); ox = Math.round(ox); oy = Math.round(oy);
             this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.K = K;
             const n = w * h;
             this.rid = new Int16Array(n).fill(-1);

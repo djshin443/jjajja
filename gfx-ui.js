@@ -144,9 +144,9 @@ const UI = (() => {
     // ---------- 만난 친구 골라 타기 ----------
     // 상태창 바로 아래 왼쪽: 점프하는 엄지에서 멀고, 달리는 길을 가리지 않는 자리
     const CHIP_W = 32, CHIP_H = 29;
-    function chips(g, list, cur, wait, t, tip, on) {
+    function chips(g, list, cur, wait, t, tip, on, shark) {
         list.forEach((id, i) => {
-            const x = 5 + i * (CHIP_W + 4), y = BAR + 4, sel = id === cur, dy = press === 'ride-' + id ? 1 : 0, c = Heroes.badge(id || 'cream');
+            const x = 5 + i * (CHIP_W + 4), y = BAR + 4, sel = id === cur, dy = press === 'ride-' + id ? 1 : 0, c = !id && shark ? Shark.badge() : Heroes.badge(id || 'cream');
             panel(g, x, y + dy, CHIP_W, CHIP_H, sel ? 'gold' : 'blue', { flat: 1 });
             g.save(); g.beginPath(); g.rect(x + 2, y + 2 + dy, CHIP_W - 4, CHIP_H - 4); g.clip(); g.drawImage(c, x + Math.round((CHIP_W - c.width) / 2), y + CHIP_H - 2 - c.height + dy); g.restore();
             if ((id === wait || (tip && !sel)) && Math.floor(t / 9) % 2) { g.fillStyle = '#FFFFFF'; g.fillRect(x + 2, y, CHIP_W - 4, 1); g.fillRect(x + 2, y + CHIP_H - 1, CHIP_W - 4, 1); g.fillRect(x, y + 2, 1, CHIP_H - 4); g.fillRect(x + CHIP_W - 1, y + 2, 1, CHIP_H - 4); }
@@ -217,6 +217,16 @@ const UI = (() => {
     let _bar = null; const barBg = W => (_bar && _bar.width === W) ? _bar : (_bar = GFX.gradCanvas(W, 23, [[0, '#2E2660'], [1, '#15102E']], { steps: 6 }));
     let _ck; const cookie = () => { if (!_ck) { const [c, g] = makeCanvas(13, 13); const S = Mobs.snack('cookie'), q = new GFX.Sculpt(13, 13, 6, 6), C = ramp('#DE9E52'); q.ball(C, 0, 0, 5, 5, { flat: 0.4 }); for (const [a, b] of [[-2, -2], [2, -1], [0, 1], [-2, 2], [2, 3]]) q.dot(ramp('#5E3424'), 1, a, b); g.drawImage(q.bake(), 0, 0); _ck = c; } return _ck; };
 
+    // 상태바 아래: 변신까지 모은 별 열 개. 변신 중에는 남은 기회 세 개. left: 오른쪽에 대마왕이 서 있을 때는 왼쪽에
+    const PIP = ['...#...', '...#...', '#######', '.#####.', '..###..', '.##.##.', '.#...#.'];
+    function pip(g, x, y, hi, lo) { PIP.forEach((r, j) => { for (let i = 0; i < 7; i++) if (r[i] === '#') { g.fillStyle = j < 3 ? hi : lo; g.fillRect(x + i, y + j, 1, 1); } }); }
+    function streak(g, s, W, t, left) {
+        const n = s.shark ? 3 : 10, step = 9, label = s.shark ? '변신 중' : '변신', w = Txt.width(label, 'r') + n * step + 13, x = left ? 5 : W - w - 5, y = BAR + 4;
+        g.globalAlpha = 0.72; g.fillStyle = '#160E30'; g.fillRect(x + 1, y, w - 2, 15); g.fillRect(x, y + 1, w, 13); g.globalAlpha = 1;
+        const sx = x + 10 + Txt.draw(g, label, x + 5, y + 2, { font: 'r', color: s.shark ? '#FFB4DA' : '#FFF2A8' }), last = s.combo === n - 1 && Math.floor(t / 12) % 2;
+        for (let i = 0; i < n; i++) { const on = s.shark ? i < n - s.slips : i < s.combo; pip(g, sx + i * step, y + 4, ...(!on ? ['#4E447E', '#3E3568'] : s.shark ? ['#C4EEFF', '#6CC4F4'] : last ? ['#FFFFFF', '#FFF0B0'] : ['#FFE88A', '#FFB62A'])); }
+    }
+
     // ---------- 문제창 ----------
     const POS = { 동: '동사', 명: '명사', 형: '형용사', 부: '부사', 전: '전치사', 대: '대명사', 감: '감탄사', 접: '접속사', 수: '수사', 조: '조동사', 한: '한정사', 관: '관사' };
     const posName = p => [...String(p || '')].map(c => POS[c] || c).join(' · ');
@@ -235,10 +245,10 @@ const UI = (() => {
         for (const f of /틀/.test(str) ? ['r'] : ['b', 'r']) { const L = Txt.wrap(str, w, f); if (L.length <= 2) return { f, L, lh: 13 }; }
         return { f: 'r', L: Txt.wrap(str, w, 'r').slice(0, 3), lh: 11 };
     }
-    // q: {word, pos, choices[4], correct, picked, state: ask|right|wrong, name, hp, maxHp, review}
-    function quiz(g, q, W, H, t, on) {
+    // q: {word, pos, choices[4], correct, picked, state: ask|right|wrong, name, hp, maxHp, review}, s: {shark}
+    function quiz(g, q, s, W, H, t, on) {
         const B = quizBox(W, H), ask = q.state === 'ask';
-        g.fillStyle = INK; g.fillRect(0, B.y - 3, W, B.h + 3); g.fillStyle = '#FFC83A'; g.fillRect(0, B.y - 2, W, 1); g.drawImage(quizBg(W, B.h), 0, B.y);
+        g.fillStyle = INK; g.fillRect(0, B.y - 3, W, B.h + 3); g.fillStyle = s.shark ? '#FF9AC8' : '#FFC83A'; g.fillRect(0, B.y - 2, W, 1); g.drawImage(quizBg(W, B.h), 0, B.y);
         panel(g, 4, B.y + 1, W - 8, B.sh, ask ? 'navy' : q.state === 'right' ? 'poison' : 'fire', { flat: 1 });
         const my = B.y + 1 + Math.round(B.sh / 2);
         if (ask) {
@@ -250,7 +260,7 @@ const UI = (() => {
             Txt.draw(g, q.name, W - 13, my - 13, { font: 'b', align: 'right', color: '#FFB26A', line: INK });
             const n = q.maxHp, cw = 11; for (let i = 0; i < n; i++) { const hx = W - 13 - (n - i) * cw + 1; g.fillStyle = INK; g.fillRect(hx - 1, my + 3, cw, 9); g.fillStyle = i < q.hp ? '#C8303E' : '#3A3266'; g.fillRect(hx, my + 4, cw - 2, 7); if (i < q.hp) { g.fillStyle = '#FF7A6A'; g.fillRect(hx, my + 4, cw - 2, 2); } }
         } else {
-            const ok = q.state === 'right', s = q.word + ' = ' + q.choices[q.correct], tag = ok ? '정답!' : '아쉬워요!', tw = Txt.draw(g, tag, 14, my - 8, { font: 'L', color: ok ? Txt.POISON : Txt.FIRE, line: INK }), F = fit(s, W - tw - 48, B.sh);
+            const ok = q.state === 'right', full = q.word + ' = ' + q.choices[q.correct], tag = ok ? '정답!' : '아쉬워요!', tw = Txt.draw(g, tag, 14, my - 8, { font: 'L', color: ok ? Txt.POISON : Txt.FIRE, line: INK }), F = fit(full, W - tw - 48, B.sh);
             F.L.forEach((l, i) => Txt.draw(g, l, 28 + tw, my - Math.round(F.L.length * F.lh / 2) + i * F.lh + (F.f === 'L' ? 1 : 1), { font: F.f, color: '#FFFFFF', line: INK }));
         }
         q.choices.forEach((c, i) => {
@@ -278,6 +288,7 @@ const UI = (() => {
         '크림이': [(f, m, b) => Heroes.portrait(b && !f.eye ? 'blink' : f.eye || 'n', m || f.mouth || 'smile'), 'violet'],
         '키위': [(f, m, b) => Heroes.kiwiFace(b && !f.eye ? 'blink' : f.eye || 'n', m || f.mouth === 'big' ? 'big' : 'n'), 'gold'],
         '화이트하우스': [(f, m, b) => Heroes.houseFace(b && !f.eye ? 'blink' : f.eye || 'n', m ? 1 : 0), 'blue'],
+        '귀요미 크림이': [(f, m, b) => Shark.portrait(b && !f.eye ? 'blink' : f.eye || 'n', m || f.mouth || 'smile', f.eye === 'angry' ? 'angry' : 'n'), 'pink'],
         '알파벳 대마왕': [f => Mobs.bossPortrait(f.mood || 'angry'), 'red'],
         '꼬마 대마왕': [f => Mobs.miniPortrait(f.act || 'idle'), 'red'],
         '???': [f => GFX.silhouette(Mobs.bossPortrait('angry'), '#0C0818'), 'steel']
@@ -314,5 +325,5 @@ const UI = (() => {
         const p = age < 6 ? Math.round((6 - age) * 1.2) : 0; g.drawImage(c, Math.round(x) - 13, Math.round(y) - 25 + p);
     }
 
-    return { STYLES, INK, BAR, panel, logo, button, chips, pressed, hit, flip, pick, hover, star, gauge, hud, quiz, quizBox, quizFeet, plain, fit, posName, toast, dialog, speech, total, speed, boxH, boxTop, caption, disc, dim, emote, cookie, WHO };
+    return { STYLES, INK, BAR, panel, logo, button, chips, pressed, hit, flip, pick, hover, star, gauge, hud, streak, quiz, quizBox, quizFeet, plain, fit, posName, toast, dialog, speech, total, speed, boxH, boxTop, caption, disc, dim, emote, cookie, WHO };
 })();
