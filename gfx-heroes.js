@@ -496,5 +496,14 @@ const Heroes = (() => {
     // 이동 거리(px)에 맞는 걷기 프레임. 발이 미끄러지지 않는다
     const stride = (id, dist, act = 'walk') => { const A = SETS[id].A[act]; return Math.floor(((dist / (4 * A.S)) % 1 + 1) % 1 * A.n); };
 
-    return { frame, frames, stride, portrait, kiwiFace, houseFace, cream, kiwi, house, ITEM, step, joint, SKIN, WHITE, INK, GOLD };
+    // 상태창 아래 버튼에 들어가는 작은 얼굴
+    function badge(id) {
+        const k = 'bg' + id; if (portCache.has(k)) return portCache.get(k); let c;
+        if (id === 'kiwi') c = kiwi({ eye: 'n', mouth: 'n' }, 30, 26, -4, 38, 0.72).bake();
+        else if (id === 'house') c = house({ eye: 'n', door: 0 }, new Sculpt(28, 25, 13, 31, 0.45)).bake();
+        else { const s = new Sculpt(28, 25, 14, 17, 0.58); s.stampOn(head('n', 'smile', 0.58), 0, 0); c = s.bake(); }
+        portCache.set(k, c); return c;
+    }
+
+    return { frame, frames, stride, badge, portrait, kiwiFace, houseFace, cream, kiwi, house, ITEM, step, joint, SKIN, WHITE, INK, GOLD };
 })();

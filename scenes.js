@@ -193,9 +193,10 @@ const Scenes = (() => {
     // ============================================================
     // 3. 화이트하우스를 만나다 (6스테이지 앞)
     // ============================================================
-    function* meetHouse(S) {
+    function* meetHouse(S, ride) {
         yield* scene(S, 'lawn', 420);
-        const h = S.add('house', 66, { face: -1, act: 'sleep', quiet: 1, z: -1 }), r = S.add('cream+kiwi', -S.edge, {});
+        const h = S.add('house', 66, { face: -1, act: 'sleep', quiet: 1, z: -1 }), foot = ride === '', r = S.add(foot ? 'cream' : 'cream+kiwi', -S.edge, {}), pal = foot ? S.add('kiwi', -S.edge - 62, { z: -1 }) : null;
+        if (pal) pal.fly = a => { const x = r.x - 62; if (Math.abs(x - a.x) > 3) S.go(a, x, 2.2, 'walk'); };
         S.image = function (a) { return a.act === 'sleep' ? sleepHouse() : Stage.prototype.image.call(this, a); };
         yield* S.fade(0); yield* S.walk(r, -52, 2);
         yield* S.say('크림이', '우와, 조그만 하얀 집도 있네! 여기서 잠깐 쉬었다 가자.', { eye: 'happy' });
@@ -213,7 +214,7 @@ const Scenes = (() => {
         S.emote(h, 'sweat', 90); yield* S.say('크림이', '…방금 배 속이라고 하지 않았어?', { eye: 'n', mouth: 'n' });
         yield* S.say('화이트하우스', '안 그랬는데? 자, 어서 옥상에 타!', { eye: 'happy' });
         // 키위에서 옥상으로 폴짝
-        const x = r.x; S.del(r); const k = S.add('kiwi', x, {}), c = S.add('cream', x - 4, { y: -14, base: -46, z: 3, shadow: 0 }); h.face = 1; S.go(c, h.x + 2, 2.3, 'walk'); c.air = 1; c.vy = -7.4; Snd.play('jump'); yield* S.until(() => !c.air); c.to = undefined; S.del(c); S.del(h);
+        const x = r.x; S.del(r); if (pal) { pal.fly = null; pal.to = undefined; pal.mv = null; pal.face = 1; } const k = pal || S.add('kiwi', x, {}), c = S.add('cream', x - 4, { y: foot ? 0 : -14, base: -46, z: 3, shadow: 0 }); h.face = 1; S.go(c, h.x + 2, 2.3, 'walk'); c.air = 1; c.vy = -7.4; Snd.play('jump'); yield* S.until(() => !c.air); c.to = undefined; S.del(c); S.del(h);
         const n = S.add('cream+house', h.x, {}); Snd.play('land'); S.set(n, 'cheer'); S.set(k, 'cheer'); yield* S.wait(50); S.set(n, 'idle'); S.set(k, 'idle');
         S.banner('화이트하우스 합류!', '옥상에 타면 틀려도 덜 아파요', { hex: '#6AB8FF', side: '#1E3A8A' }); Snd.play('clear'); yield* S.wait(80); S.go(n, S.edge + 40, 3.1); yield* S.wait(12); S.go(k, S.edge + 40, 3.4); yield* S.wait(80); yield* S.fade(1);
     }
@@ -222,10 +223,16 @@ const Scenes = (() => {
     // ============================================================
     // 4. 대마왕과 만남 / 중간 대사
     // ============================================================
-    const party = S => { const n = S.add('cream+house', -Math.min(96, S.W * 0.2), { z: 1 }), k = S.add('kiwi', n.x - 74, { z: 0 }); return [n, k]; };
-    function* bossIntro(S) {
-        yield* scene(S, 'throne', 320); const [n, k] = party(S), b = S.add('boss', 100, { mood: 'n' }); n.x -= S.W / 2; k.x -= S.W / 2; const nx = n.x + S.W / 2;
-        yield* S.fade(0); S.go(n, nx, 2.4); S.go(k, nx - 74, 2.4); yield* S.until(() => n.to === undefined);
+    // 달릴 때 고른 모습 그대로 나온다: [크림이, 키위, 나머지 친구들]
+    const party = (S, ride) => {
+        const x = -Math.min(96, S.W * 0.2);
+        if (ride === 'kiwi') { const n = S.add('cream+kiwi', x, { z: 1 }), h = S.add('house', x - 80, { z: 0 }); return [n, n, [h]]; }
+        if (ride === '') { const n = S.add('cream', x + 16, { z: 2 }), k = S.add('kiwi', x - 44, { z: 1 }), h = S.add('house', x - 108, { z: 0 }); return [n, k, [k, h]]; }
+        const n = S.add('cream+house', x, { z: 1 }), k = S.add('kiwi', x - 74, { z: 0 }); return [n, k, [k]];
+    };
+    function* bossIntro(S, ride) {
+        yield* scene(S, 'throne', 320); const [n, k, F] = party(S, ride), b = S.add('boss', 100, { mood: 'n' }), all = [n, ...F].map(a => [a, a.x]); for (const [a] of all) a.x -= S.W / 2;
+        yield* S.fade(0); for (const [a, x] of all) S.go(a, x, 2.4); yield* S.until(() => n.to === undefined);
         yield* S.say('알파벳 대마왕', '음하하하! 내 졸개들을 다 물리치고 여기까지 오다니, 제법이구나!', { mood: 'n' });
         yield* S.say('크림이', '알파벳 대마왕! 당장 내 간식 내놔!', { eye: 'angry', mouth: 'big' }); b.mood = 'angry'; S.shake(16);
         yield* S.say('알파벳 대마왕', '싫다! 되찾고 싶으면 내가 내는 단어 다섯 개를 맞혀 봐라. 못 맞히면 네 저녁밥 후식까지 내 거다!');
@@ -233,8 +240,8 @@ const Scenes = (() => {
         yield* S.say('화이트하우스', '백과사전 준비 완료! 크림이, 지금까지 배운 걸 보여 줘!', { eye: 'angry' });
         S.banner('보스 총정리전', '다섯 번 맞히면 승리!', { hex: '#FF6A4A' }); Snd.play('start'); yield* S.wait(100); yield* S.fade(1);
     }
-    function* bossMid(S) {
-        S.theme = 'throne'; S.cam = 320; const [, k] = party(S), b = S.add('boss', 100, { mood: 'hurt' }); yield* S.fade(0, 10); S.shake(20); for (let i = 0; i < 3; i++) { S.bits.boom(b.x - 20 + i * 22, -50 - i * 16, 'fire', 0.7); Snd.play('boom'); yield* S.wait(12); }
+    function* bossMid(S, ride) {
+        S.theme = 'throne'; S.cam = 320; const [, k] = party(S, ride), b = S.add('boss', 100, { mood: 'hurt' }); yield* S.fade(0, 10); S.shake(20); for (let i = 0; i < 3; i++) { S.bits.boom(b.x - 20 + i * 22, -50 - i * 16, 'fire', 0.7); Snd.play('boom'); yield* S.wait(12); }
         yield* S.say('알파벳 대마왕', '크윽! 이, 이건 우주에서 제일 어려운 단어였는데!', { mood: 'hurt' }); b.mood = 'n';
         yield* S.say('화이트하우스', '계산 결과, 승리 확률 87.3%! 나머지 12.7%는 내가 배고파서 계산을 못 했어!', { eye: 'happy' }); S.emote(k, '...', 80);
         b.mood = 'angry'; S.shake(20); yield* S.say('알파벳 대마왕', '아직 안 끝났다! 이제부터가 진짜 문제다!'); yield* S.fade(1, 12);
@@ -245,7 +252,7 @@ const Scenes = (() => {
     // ============================================================
     function* ending(S, o) {
         // ---- 로봇 옷이 터지고 진짜 대마왕이 나온다 ----
-        yield* scene(S, 'throne', 320); let [n, k] = party(S); const b = S.add('boss', 112, { mood: 'hurt', shiver: 1 }); yield* S.fade(0);
+        yield* scene(S, 'throne', 320); let [n, k] = party(S, o.ride); const b = S.add('boss', 112, { mood: 'hurt', shiver: 1 }); yield* S.fade(0);
         yield* S.say('알파벳 대마왕', '말도 안 돼… 내, 내 로봇 옷이… 이러면 안 되는데에에!', { mood: 'hurt' });
         for (let i = 0; i < 9; i++) { S.bits.boom(b.x + (hash(i, 1) - 0.5) * 70, -20 - hash(i, 2) * 90, 'fire', 0.6 + hash(i, 3) * 0.6); Snd.play('boom'); S.shake(8); yield* S.wait(9); }
         S.flash(); Snd.play('bigboom'); S.shake(30); for (let i = 0; i < 5; i++) S.bits.boom(b.x + (i - 2) * 24, -46 - (i % 2) * 26, 'fire', 1.6); S.bits.sparks(b.x, -50, 26, '#FFE36B', 4); S.del(b);
@@ -261,6 +268,7 @@ const Scenes = (() => {
         S.set(m, 'idle'); S.emote(m, 'sweat', 60); yield* S.say('꼬마 대마왕', '드, 들켰다! 이럴 땐… 도망이다!', { act: 'idle' });
         S.del(paper); S.go(m, 200, 2.2); yield* S.wait(20);
         // 키위의 혀에 붙잡힌다
+        if (n === k) { const x = n.x; S.del(n); n = S.add('cream', x - 10, { y: -12, z: 0 }); n.vy = -3; n.air = 1; k = S.add('kiwi', x, { z: 1 }); }
         S.go(k, 84, 5.4, 'run'); yield* S.until(() => k.to === undefined); S.set(k, 'attack', { once: 1 }); yield* S.wait(18); m.to = undefined; m.mv = null; Snd.play('hit'); S.set(m, 'shy'); S.emote(m, '!'); m.fly = a => { a.x += (k.x + 44 - a.x) * 0.2; }; yield* S.wait(24); S.set(k, 'cheer', { once: 0 }); m.fly = null; m.face = -1;
         yield* S.say('키위', '라룩! (번역: 잡았다! 맛은 별로다!)', { eye: 'happy', mouth: 'big' });
         yield* S.say('크림이', '어딜 가! 넌 오늘부터 나랑 공부야. ABC부터 다시!', { eye: 'angry', mouth: 'big' }); yield* S.wait(10);

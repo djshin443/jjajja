@@ -141,6 +141,25 @@ const UI = (() => {
         const p = o.pad === undefined ? 4 : o.pad; if (fn) hit(id, x - p, y - p, w + p * 2, h + p * 2, fn);
     }
 
+    // ---------- 만난 친구 골라 타기 ----------
+    // 상태창 바로 아래 왼쪽: 점프하는 엄지에서 멀고, 달리는 길을 가리지 않는 자리
+    const CHIP_W = 32, CHIP_H = 29;
+    function chips(g, list, cur, wait, t, tip, on) {
+        list.forEach((id, i) => {
+            const x = 5 + i * (CHIP_W + 4), y = BAR + 4, sel = id === cur, dy = press === 'ride-' + id ? 1 : 0, c = Heroes.badge(id || 'cream');
+            panel(g, x, y + dy, CHIP_W, CHIP_H, sel ? 'gold' : 'blue', { flat: 1 });
+            g.save(); g.beginPath(); g.rect(x + 2, y + 2 + dy, CHIP_W - 4, CHIP_H - 4); g.clip(); g.drawImage(c, x + Math.round((CHIP_W - c.width) / 2), y + CHIP_H - 2 - c.height + dy); g.restore();
+            if ((id === wait || (tip && !sel)) && Math.floor(t / 9) % 2) { g.fillStyle = '#FFFFFF'; g.fillRect(x + 2, y, CHIP_W - 4, 1); g.fillRect(x + 2, y + CHIP_H - 1, CHIP_W - 4, 1); g.fillRect(x, y + 2, 1, CHIP_H - 4); g.fillRect(x + CHIP_W - 1, y + 2, 1, CHIP_H - 4); }
+            if (on) hit('ride-' + id, x - 2, y - 3, CHIP_W + 4, CHIP_H + 7, () => on(id));
+        });
+        // 처음 몇 번만: 버튼 옆에 말풍선으로 알려 준다
+        if (tip) {
+            const s = '얼굴을 누르면 바꿔 타요!', x = 5 + list.length * (CHIP_W + 4) + 8 + (Math.floor(t / 16) % 2), y = BAR + 8, w = Txt.width(s, 'r') + 14;
+            panel(g, x, y, w, 21, 'navy', { flat: 1 }); for (let i = 0; i < 5; i++) { g.fillStyle = '#FFC83A'; g.fillRect(x - 5 + i, y + 10 - i, 1, i * 2 + 1); }
+            Txt.draw(g, s, x + 7, y + 5, { font: 'r', color: '#FFFFFF', line: INK });
+        }
+    }
+
     // ---------- 작은 그림들 ----------
     function star(g, x, y, r, col) {
         g.fillStyle = col; x = Math.round(x); y = Math.round(y);
@@ -287,5 +306,5 @@ const UI = (() => {
         const p = age < 6 ? Math.round((6 - age) * 1.2) : 0; g.drawImage(c, Math.round(x) - 13, Math.round(y) - 25 + p);
     }
 
-    return { STYLES, INK, BAR, panel, logo, button, pressed, hit, flip, pick, hover, star, gauge, hud, quiz, quizBox, quizFeet, plain, fit, posName, toast, dialog, total, speed, boxH, boxTop, caption, disc, dim, emote, cookie, WHO };
+    return { STYLES, INK, BAR, panel, logo, button, chips, pressed, hit, flip, pick, hover, star, gauge, hud, quiz, quizBox, quizFeet, plain, fit, posName, toast, dialog, total, speed, boxH, boxTop, caption, disc, dim, emote, cookie, WHO };
 })();
