@@ -38,7 +38,7 @@
     function go(f) { if (fadeThen) return; fadeTo = 1; fadeThen = f; }
     function toTitle() { keeping = false; mode = 'title'; menu = null; paused = false; P = stage = card = R = magic = null; fadeTo = 0; saved = store.get('save'); }
     function playScene(script, then, arg, shark = !!(G && G.shark)) { mode = 'scene'; paused = false; stage = new Scenes.Stage(W, H); stage.then = then; stage.shark = shark; stage.run(script, arg); fadeA = 0; fadeTo = 0; }
-    function endScene() { const f = stage.then; stage = null; f(); }
+    function endScene() { if (!stage.view && stage.skipOn()) { fadeA = 1; fadeTo = 0; return; } const f = stage.then; stage = null; f(); }
     function startNew() { keeping = false; G = newRun(); playScene(Scenes.opening, () => toCard(1)); }
     // ---------- 저장 ----------
     // 언제 꺼도 그 자리에서 이어지도록 점수와 하트, 변신은 물론 달리던 길까지 적어 둔다. 1초마다, 답을 낼 때마다, 화면을 떠날 때마다 저장한다
@@ -482,7 +482,8 @@
         Txt.draw(g, list.length ? '다시 볼 단어' : win ? '모든 문제를 맞혔어요' : '다시 볼 단어', wx, y + 9, { font: 'b', color: '#8A3A1A' }); g.fillStyle = '#C99A5A'; g.fillRect(wx, y + 24, ww, 1);
         const pages = [[]]; let used = 0; for (const it of items) { const q = it.L.length * 13 + 4; if (used + q > h - 38 && pages[pages.length - 1].length) { pages.push([]); used = 0; } pages[pages.length - 1].push(it); used += q; }
         page = page % pages.length; let qy = y + 29; for (const it of pages[page]) { Txt.draw(g, it.w.english, wx, qy, { font: 'b', color: '#2456B8' }); it.L.forEach((l, i) => Txt.draw(g, l, wx + it.e, qy + i * 13, { font: 'r', color: '#3A2A1A' })); qy += it.L.length * 13 + 4; }
-        if (!list.length && win) { GFX.spr(g, Mobs.trophy(), x + lw + 6 + rw / 2, y + h / 2 + 38); Txt.draw(g, '완벽해요!', x + lw + 6 + rw / 2, y + h / 2 + 44, { font: 'L', align: 'center', color: '#C8502A' }); }
+        if (!list.length && win) { const cx = x + lw + 6 + rw / 2, more = G.dodged > 0, cy = y + h / 2 - (more ? 14 : 0); GFX.spr(g, Mobs.trophy(), cx, cy + 38); Txt.draw(g, '완벽해요!', cx, cy + 44, { font: 'L', align: 'center', color: '#C8502A' });
+            if (more) { Txt.draw(g, '다음에는 도둑도 안 피하면', cx, cy + 65, { font: 'r', align: 'center', color: '#6A4A3A' }); Txt.draw(g, '만점 케이크가 나와요!', cx, cy + 79, { font: 'b', align: 'center', color: '#B02848' }); } }
         if (pages.length > 1) UI.button(g, 'page', `다음 장 ${page + 1}/${pages.length}`, x + lw + rw - 84, y + 4, 82, 19, 'gold', () => { page++; Snd.play('tap'); }, { color: '#6A2A08', line: '#FFF0B0' });
         const by = H - 38, live = !fadeThen && R.age > 30;
         if (win) { const on = live && !menu; UI.button(g, 'ends', endsLabel(), W / 2 - 146, by, 132, 32, 'violet', on && (() => openAlbum('result')), { font: 'b' }); UI.button(g, 'home', '처음 화면으로', W / 2 - 4, by, 150, 32, 'green', on && (() => go(toTitle)), { font: 'L' }); }

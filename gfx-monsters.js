@@ -192,7 +192,7 @@ const Mobs = (() => {
     const bossPortrait = mood => memo('BP' + mood, () => { const s = new Sculpt(72, 80, 37, 40 + 88 * 1.12, 1.12); s.K = 1.12; bossDraw(s, 0.4, mood); return s.bake(); });
 
     // 로봇 옷 속에 숨어 있던 진짜 대마왕: 조그만 꼬마 외계인. act: idle | cry | run | happy | write | hide
-    const MINI = { idle: 6, cry: 4, run: 8, happy: 6, write: 6, shy: 4 };
+    const MINI = { idle: 6, cry: 4, run: 8, happy: 6, write: 6, shy: 4, sleep: 6 };
     function miniDraw(s, act, i, port) {
         const t = i / (MINI[act] || 6), a = t * TAU, j = act === 'happy' ? Math.abs(Math.sin(t * Math.PI)) : 0, b = act === 'run' ? -Math.abs(Math.sin(a)) * 1.4 : -j * 6 + Math.sin(a) * 0.4, S = FACE;
         const run = act === 'run';
@@ -210,6 +210,7 @@ const Mobs = (() => {
         s.limb(S, 0, hy - 10, 1, -7, hy - 17, 0.8); s.ball(GOLD, -7.4, hy - 18, 2.4);
         s.ball(S, 0, hy, 14, 11.6, { ao: 1 }); for (const k of [-1, 1]) { s.dot(PINK, 4, k * 9 - 1 + 1, hy + 4); s.dot(PINK, 5, k * 9 + 1, hy + 4); s.dot(PINK, 4, k * 9 + 2, hy + 4); s.dot(PINK, 4, k * 9 + 1, hy + 5); }
         if (act === 'cry') { for (const k of [-1, 1]) { const x = 1.6 + k * 5.6; s.limb(INK, x - 2.6, hy - 0.6, 0.8, x + 2.6, hy + 0.8, 0.8, { ao: 0, lift: -3 }); const W = ramp('#7CD0F8'); s.limb(W, x + k, hy + 2, 1.1, x + k * (3 + i % 2), hy + 9, 1.5, { ao: 0.2 }); s.ball(W, x + k * (5 + i), hy + 9 + i, 1.4, 1.6, { ao: 0 }); } }
+        else if (act === 'sleep') for (const k of [-1, 1]) { const x = 1.6 + k * 5.7; s.limb(INK, x - 2.8, hy + 0.2, 0.8, x, hy + 1.6, 0.8, { ao: 0, lift: -3 }); s.limb(INK, x, hy + 1.6, 0.8, x + 2.8, hy + 0.2, 0.8, { ao: 0, lift: -3 }); }
         else eyes(s, 1.6, hy, act === 'happy' ? 'happy' : 'n', 1.25, 11.4, look);
         const m = [1.8, hy + 5.6], o = { ao: 0, on: 1 };
         if (act === 'cry') s.ball(MOUTH, m[0], m[1] + 1.4, 3.4, 2.4, { ...o, lift: -1.4 }); else if (act === 'happy') { s.ball(MOUTH, m[0], m[1] - 1, 3.6, 3.4, { ...o, lift: -1.6, cut: (x, y) => y > m[1] - 1 }); s.ball(TONGUE, m[0], m[1] + 1.6, 2, 1, o); } else if (act === 'shy') { s.dot(MOUTH, 1, m[0] - 2, m[1]); s.dot(MOUTH, 1, m[0] - 1, m[1] - 1); s.dot(MOUTH, 1, m[0], m[1]); s.dot(MOUTH, 1, m[0] + 1, m[1] - 1); } else { s.line(MOUTH, 1, m[0] - 2, m[1], m[0] + 2, m[1]); s.dot(WHITE, 6, m[0] - 1, m[1] + 1); }

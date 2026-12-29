@@ -66,6 +66,8 @@ const Scenes = (() => {
         emote(a, k, n = 60) { a.emo = { k, age: 0, life: n }; }
         shake(n = 12) { this.shakeN = n; }
         flash() { this.flashN = 8; }
+        // 건너뛰었을 때 이어서 보여 줄 장면이 있으면 그 장면으로 넘어간다
+        skipOn() { const f = this.more; if (!f) return false; this.more = null; this.dlg = this.cap = this.ban = null; this.hold = false; this.party = this.shakeN = this.flashN = 0; this.dark = this.darkTo = 1; this.gen = f(); this.gen.next(); return true; }
         *wait(n) { for (let i = 0; i < n; i++) yield; }
         *until(f, max = 900) { for (let i = 0; i < max && !f(); i++) yield; }
         *walk(a, x, v, act) { this.go(a, x, v, act); yield* this.until(() => a.to === undefined); }
