@@ -40,7 +40,8 @@
     function playScene(script, then, arg) { mode = 'scene'; paused = false; stage = new Scenes.Stage(W, H); stage.then = then; stage.shark = !!(G && G.shark); stage.run(script, arg); fadeA = 0; fadeTo = 0; }
     function endScene() { const f = stage.then; stage = null; f(); }
     function startNew() { G = newRun(); playScene(Scenes.opening, () => toCard(1)); }
-    function resume() { const s = store.get('save'); if (!s) return startNew(); G = { ...newRun(), ...s, hp: 100 }; if (G.combo >= MAGIC) G.shark = true; toCard(G.stage); }     // 변신 장면을 보다가 껐어도 변신은 받는다
+    const sharkIn = s => !!s && (!!s.shark || s.combo >= MAGIC);                // 저장된 기록이 변신한 상태인가. 변신 장면을 보다가 껐어도 변신은 받는다
+    function resume() { const s = store.get('save'); if (!s) return startNew(); G = { ...newRun(), ...s, hp: 100, shark: sharkIn(s) }; toCard(G.stage); }
     const save = () => store.set('save', { ...G, checkpoint: null });
     // 스테이지 도중에 끄고 나가도 이어지도록, 답을 낼 때마다 연속 정답과 변신만 저장 자료에 덧쓴다. more: 틀렸지만 화면에서는 아직 세지 않은 횟수
     function saveStreak(more = 0) { const s = store.get('save'), slips = G.slips + more, shark = G.shark && slips < SLIPS; if (s) store.set('save', { ...s, combo: G.combo, maxCombo: G.maxCombo, shark, slips: shark ? slips : 0 }); }
@@ -325,8 +326,9 @@
     function stageClear() { if (P.want !== null) { G.ride = P.want; P.want = null; } P.state = 'clear'; P.clear = 1; P.healed = G.hp < 100; G.hp = Math.min(100, G.hp + 20); Snd.play('clear'); }
     function nextStage() { go(() => toCard(P.n + 1)); }
     function finale() {
-        const perfect = G.total > 0 && G.right === G.total && !G.dodged; store.del('save'); record(true);
-        playScene(Scenes.ending, () => { R = { kind: 'win', perfect, age: 0 }; mode = 'result'; page = 0; fadeA = 1; fadeTo = 0; }, { snacks: G.snacks, perfect, ride: G.ride });
+        const perfect = G.total > 0 && G.right === G.total && !G.dodged; record(true);
+        // 엔딩을 보다가 꺼도 이어하기가 남도록, 저장 기록은 엔딩이 끝난 뒤에 지운다
+        playScene(Scenes.ending, () => { store.del('save'); R = { kind: 'win', perfect, age: 0 }; mode = 'result'; page = 0; fadeA = 1; fadeTo = 0; }, { snacks: G.snacks, perfect, ride: G.ride });
     }
     function gameOver() { record(false); R = { kind: 'over', age: 0 }; mode = 'result'; page = 0; P = null; fadeA = 1; fadeTo = 0; Snd.play('over'); }
     function retry() { const c = JSON.parse(G.checkpoint), n = c.stage, keep = { dodged: G.dodged, dodgeTip: G.dodgeTip, ride: G.ride, met: G.met, chosen: G.chosen, tips: G.tips, total: G.total, right: G.right, maxCombo: G.maxCombo, wrong: G.wrong, missed: G.missed, frames: G.frames, combo: G.combo, shark: G.shark, slips: G.slips }; G = { ...newRun(), ...c, ...keep, hp: 100 }; R = null; toCard(n); }
@@ -462,7 +464,7 @@
 
     // 타이틀
     function drawTitle(g) {
-        Scenes.title(g, T, W, H); const s = store.get('save'), live = !menu && !fadeThen, y = H - 38;
+        const s = store.get('save'); Scenes.title(g, T, W, H, sharkIn(s)); const live = !menu && !fadeThen, y = H - 38;
         const L = [], btn = (id, label, w, style, fn, o) => L.push([id, label, w, style, fn, o]), gold = { font: 'L', color: '#6A2A08', line: '#FFF0B0' };
         if (s) { btn('cont', '이어하기 ' + s.stage, 126, 'green', () => { Snd.play('start'); go(resume); }, { font: 'L' }); btn('new', '처음부터', 92, 'gold', () => { Snd.play('start'); go(startNew); }, gold); } else btn('new', '게임 시작', 150, 'green', () => { Snd.play('start'); go(startNew); }, { font: 'L' });
         btn('rec', '기록', 54, 'violet', () => { menu = 'records'; Snd.play('tap'); }); btn('help', '도움말', 60, 'blue', () => { menu = 'help'; Snd.play('tap'); });
