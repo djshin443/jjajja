@@ -37,7 +37,7 @@
     // ---------- 화면 전환 ----------
     function go(f) { if (fadeThen) return; fadeTo = 1; fadeThen = f; }
     function toTitle() { keeping = false; mode = 'title'; menu = null; paused = false; P = stage = card = R = magic = null; fadeTo = 0; saved = store.get('save'); }
-    function playScene(script, then, arg) { mode = 'scene'; paused = false; stage = new Scenes.Stage(W, H); stage.then = then; stage.shark = !!(G && G.shark); stage.run(script, arg); fadeA = 0; fadeTo = 0; }
+    function playScene(script, then, arg, shark = !!(G && G.shark)) { mode = 'scene'; paused = false; stage = new Scenes.Stage(W, H); stage.then = then; stage.shark = shark; stage.run(script, arg); fadeA = 0; fadeTo = 0; }
     function endScene() { const f = stage.then; stage = null; f(); }
     function startNew() { keeping = false; G = newRun(); playScene(Scenes.opening, () => toCard(1)); }
     // ---------- 저장 ----------
@@ -370,7 +370,8 @@
     function finale() {
         const perfect = G.total > 0 && G.right === G.total && !G.dodged; keeping = false; store.set('save', { ...G, v: 2, at: null, done: true }); record(true);         // 엔딩을 보다가 꺼도 엔딩부터 이어진다
         const id = Endings.pick(G, seenEnds());
-        playScene(Endings.play, () => { store.del('save'); store.set('endings', [...new Set([...seenEnds(), id, ...(perfect ? ['cake'] : [])])]); R = { kind: 'win', perfect, age: 0 }; mode = 'result'; page = 0; fadeA = 1; fadeTo = 0; }, { id, snacks: G.snacks, perfect, ride: G.ride, falls: G.falls, grads: G.grads, words: G.gradW, missing: Endings.missing(G, seenEnds()) });
+        const kept = { snacks: G.snacks, ride: G.ride, shark: G.shark, falls: G.falls, grads: G.grads, words: G.gradW.slice(0, 12), missing: Endings.missing(G, seenEnds()) };      // 앨범에서 그때 모습 그대로 다시 보려고 남긴다
+        playScene(Endings.play, () => { store.del('save'); store.set('endings', [...new Set([...seenEnds(), id, ...(perfect ? ['cake'] : [])])]); store.set('album', { ...store.get('album', {}), [id]: kept, ...(perfect ? { cake: kept } : {}) }); R = { kind: 'win', perfect, age: 0 }; mode = 'result'; page = 0; fadeA = 1; fadeTo = 0; }, { ...kept, id, perfect, words: G.gradW });
     }
     function gameOver() { record(false); keeping = false; store.set('save', { ...again(), v: 2, at: null }); R = { kind: 'over', age: 0 }; mode = 'result'; page = 0; P = null; fadeA = 1; fadeTo = 0; Snd.play('over'); }
     function retry() { G = again(); R = null; toCard(G.stage); }
@@ -484,7 +485,7 @@
         if (!list.length && win) { GFX.spr(g, Mobs.trophy(), x + lw + 6 + rw / 2, y + h / 2 + 38); Txt.draw(g, '완벽해요!', x + lw + 6 + rw / 2, y + h / 2 + 44, { font: 'L', align: 'center', color: '#C8502A' }); }
         if (pages.length > 1) UI.button(g, 'page', `다음 장 ${page + 1}/${pages.length}`, x + lw + rw - 84, y + 4, 82, 19, 'gold', () => { page++; Snd.play('tap'); }, { color: '#6A2A08', line: '#FFF0B0' });
         const by = H - 38, live = !fadeThen && R.age > 30;
-        if (win) { const on = live && !menu; UI.button(g, 'ends', endsLabel(), W / 2 - 146, by, 132, 32, 'violet', on && (() => { menu = 'endings'; Snd.play('tap'); }), { font: 'b' }); UI.button(g, 'home', '처음 화면으로', W / 2 - 4, by, 150, 32, 'green', on && (() => go(toTitle)), { font: 'L' }); }
+        if (win) { const on = live && !menu; UI.button(g, 'ends', endsLabel(), W / 2 - 146, by, 132, 32, 'violet', on && (() => openAlbum('result')), { font: 'b' }); UI.button(g, 'home', '처음 화면으로', W / 2 - 4, by, 150, 32, 'green', on && (() => go(toTitle)), { font: 'L' }); }
         else { UI.button(g, 'retry', '이 스테이지 다시 도전', W / 2 - 138, by, 190, 32, 'green', live && (() => go(retry)), { font: 'L' }); UI.button(g, 'home', '처음 화면', W / 2 + 64, by + 4, 74, 24, 'steel', live && (() => go(toTitle))); }
     }
 
@@ -513,6 +514,7 @@
         const L = [], btn = (id, label, w, style, fn, o) => L.push([id, label, w, style, fn, o]), gold = { font: 'L', color: '#6A2A08', line: '#FFF0B0' };
         if (s) { const face = W >= 396; btn('cont', '이어하기 ' + s.stage, face ? 150 : 126, 'green', () => { Snd.play('start'); go(resume); }, { font: 'L', icon: face && ((g, x, y) => g.drawImage(s.shark ? Shark.badge() : Heroes.badge('cream'), x - 20, y - 13)) }); btn('new', '처음부터', 92, 'gold', () => { menu = 'fresh'; Snd.play('tap'); }, gold); } else btn('new', '게임 시작', 150, 'green', () => { Snd.play('start'); go(startNew); }, { font: 'L' });
         btn('rec', '기록', 54, 'violet', () => { menu = 'records'; Snd.play('tap'); }); btn('help', '도움말', 60, 'blue', () => { menu = 'help'; Snd.play('tap'); });
+        UI.button(g, 'album', `앨범 ${seenEnds().length}/${Endings.LIST.length}`, 7, 7, 80, 27, 'pink', live && (() => openAlbum('title')));             // 시작 버튼과 멀리 떨어진 왼쪽 위
         let x = Math.round(W / 2 - (L.reduce((a, q) => a + q[2] + 10, -10)) / 2); for (const [id, label, w, style, fn, o] of L) { UI.button(g, id, label, x, y, w, 32, style, live && fn, o); x += w + 10; }
     }
     const HELP = [['jump', '화면 아무 곳이나 누르면 점프! 키위를 타면 공중에서 한 번 더 뛸 수 있어요.'], ['quiz', '도둑과 부딪히면 단어 문제! 점프로 피해도 장난꾸러기 도둑이 스테이지마다 세 번은 꼭 따라와요.'], ['heart', '답이 아니면 하트가 줄고, 스테이지를 깨면 하나 돌아와요. 놓친 단어는 다시 나와요.'], ['magic', '10문제를 잇달아 맞히면 귀요미 크림이로 변신! 점수가 두 배예요. 세 번 틀리면 원래 모습으로 돌아와요.'], ['ride', '친구를 만난 뒤에는 왼쪽 위 얼굴을 눌러 골라 타요. 화이트하우스는 하트가 덜 줄어요.'], ['key', '키보드: 스페이스 점프, 1~3 골라 타기, 1~4 답 고르기, 엔터 제출, ESC 쉬기']];
@@ -541,16 +543,19 @@
         UI.dim(g, W, H, 0.6); const L = store.get('records', []), w = Math.min(W - 16, 420), h = 196, x = Math.round((W - w) / 2), y = Math.round((H - h) / 2); UI.panel(g, x, y, w, h, 'navy'); Txt.draw(g, '최고 기록', W / 2, y + 8, { font: 'L', align: 'center', color: Txt.GOLD, line: UI.INK });
         if (!L.length) Txt.draw(g, '아직 기록이 없어요. 첫 모험을 떠나 볼까요?', W / 2, y + 84, { font: 'b', align: 'center', color: '#FFFFFF', line: UI.INK });
         L.slice(0, 5).forEach((r, i) => { const yy = y + 33 + i * 24; g.fillStyle = i & 1 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.1)'; g.fillRect(x + 8, yy, w - 16, 22); const c = UI.disc(8, ['#FFC72E', '#C8D4E8', '#D8884A', '#6A5FA8', '#6A5FA8'][i]); g.drawImage(c, x + 13, yy + 2); Txt.draw(g, String(i + 1), x + 22, yy + 5, { font: 'b', align: 'center', color: '#FFFFFF', line: '#2A1A4A' }); const f = r.shark ? Shark.badge() : Heroes.badge('cream'); g.drawImage(f, 0, 0, 28, 22, x + 36, yy, 28, 22); Earth.draw(g, x + 134, yy + 11, 8, { lon: Earth.KOREA - (r.stage - 1) * 36, tone: r.win ? 'fire' : 'day' }); Txt.draw(g, String(r.score).padStart(6, '0'), x + 70, yy + 5, { font: 'b', color: '#FFFFFF', line: UI.INK }); Txt.draw(g, r.win ? '대마왕 격파!' : 'STAGE ' + r.stage, x + 149, yy + 5, { font: 'b', color: r.win ? Txt.FIRE : Txt.ICE, line: UI.INK }); Txt.draw(g, '정답률 ' + r.acc + '%', x + w - 18, yy + 5, { font: 'b', align: 'right', color: '#D8D2FF', line: UI.INK }); });
-        UI.button(g, 'close', '닫기', W / 2 - 4, y + h - 32, 100, 25, 'green', () => { menu = null; Snd.play('tap'); }); UI.button(g, 'ends', endsLabel(), W / 2 - 118, y + h - 32, 106, 25, 'violet', () => { menu = 'endings'; Snd.play('tap'); }, { pad: 2 });
+        UI.button(g, 'close', '닫기', W / 2 - 4, y + h - 32, 100, 25, 'green', () => { menu = null; Snd.play('tap'); }); UI.button(g, 'ends', endsLabel(), W / 2 - 118, y + h - 32, 106, 25, 'violet', () => openAlbum('title'), { pad: 2 });
     }
-    // 엔딩 모음: 조건은 처음부터 보이고, 제목은 본 엔딩만 나온다
-    const endsLabel = () => `엔딩 모음 ${seenEnds().length}/${Endings.LIST.length}`;
-    function drawEndings(g) {
-        UI.dim(g, W, H, 0.7); const seen = seenEnds(), w = Math.min(W - 12, 450), h = Math.min(H - 12, 244), x = Math.round((W - w) / 2), y = Math.round((H - h) / 2), cw = Math.floor((w - 16 - 8) / 3), ch = Math.floor((h - 70) / 4) - 4; UI.panel(g, x, y, w, h, 'navy');
-        Txt.draw(g, endsLabel(), W / 2, y + 8, { font: 'L', align: 'center', color: Txt.GOLD, line: UI.INK });
-        Endings.LIST.forEach(([id, how, name], i) => { const got = seen.includes(id), cx = x + 8 + (i % 3) * (cw + 4), cy = y + 30 + Math.floor(i / 3) * (ch + 4), ty = cy + Math.round(ch / 2) - 14; UI.panel(g, cx, cy, cw, ch, got ? 'paper' : id === 'true' ? 'violet' : 'steel', { flat: 1 }); Txt.draw(g, how, cx + cw / 2, ty, { font: 'b', align: 'center', color: got ? '#C2284A' : '#FFFFFF' }); Txt.draw(g, got ? name : id === 'true' ? '진엔딩' : '? ? ?', cx + cw / 2, ty + 15, { font: 'r', align: 'center', color: got ? '#3A2A5E' : '#D0D8F4' }); });
-        Txt.draw(g, '조건이 겹치면 안 본 엔딩부터 나와요', x + 12, y + h - 26, { font: 'r', color: '#D8D0F8', line: UI.INK }); UI.button(g, 'close', '닫기', x + w - 110, y + h - 34, 100, 27, 'green', () => { menu = null; Snd.play('tap'); });
-    }
+    const endsLabel = () => `엔딩 앨범 ${seenEnds().length}/${Endings.LIST.length}`;
+    // ---------- 엔딩 앨범 ----------
+    // 제목 화면, 기록, 성적표, 쉬는 시간의 엔딩 열쇠에서 열고, 닫으면 열었던 곳으로 돌아간다. 다시 보기는 하던 모험과 기록을 건드리지 않는다
+    let album = null;
+    const recent = () => { const s = seenEnds(), i = Endings.LIST.findIndex(e => e[0] === s[s.length - 1]); return i < 0 ? 0 : Album.page(i); };
+    function openAlbum(back) { if (fadeThen) return; Snd.play('tap'); go(() => { menu = null; paused = false; album = { page: back === 'result' ? recent() : 0, back, age: 9, dir: 1 }; mode = 'album'; }); }
+    const onAlbum = {
+        turn(d) { const p = album.page + d; if (p < 0 || p >= Album.pages(Endings.LIST.length)) return; Object.assign(album, { page: p, age: 0, dir: d }); Snd.play('tap'); },
+        play(id) { Snd.play('select'); const a = album, o = Endings.replay(id, store.get('album', {})[id]); go(() => { playScene(Endings.play, () => { album = a; a.age = 9; mode = 'album'; fadeA = 1; fadeTo = 0; }, o, o.shark); stage.view = true; }); },
+        close() { Snd.play('tap'); const b = album.back; go(() => { album = null; if (b === 'play') { while (World.prepare(World.theme(P.n), W, H, fy())); mode = 'play'; paused = true; menu = 'keys'; } else if (b === 'result') mode = 'result'; else toTitle(); }); }
+    };
     // 엔딩 열쇠: 모은 알파벳과 진엔딩 열쇠, 이대로 이기면 나올 엔딩
     function drawKeys(g) {
         UI.dim(g, W, H, 0.6); const w = Math.min(W - 12, 430), h = Math.min(H - 10, 238), x = Math.round((W - w) / 2), y = Math.round((H - h) / 2), cw = Math.floor((w - 24) / 13), bx = x + Math.round((w - cw * 13) / 2), r = { ...G, ride: P ? P.ride : G.ride }, id = Endings.pick(r, seenEnds()); UI.panel(g, x, y, w, h, 'navy');
@@ -558,7 +563,7 @@
         [...Endings.AZ].forEach((c, i) => { const on = G.abc.includes(c), cx = bx + (i % 13) * cw, cy = y + 29 + Math.floor(i / 13) * 22; UI.panel(g, cx + 1, cy, cw - 2, 20, on ? 'gold' : 'steel', { flat: 1 }); Txt.draw(g, c, cx + cw / 2, cy + 4, { font: 'b', align: 'center', color: on ? '#6A2A08' : '#7A86B4' }); });
         Endings.keys(r, seenEnds()).forEach(([name, ok, how], i) => { const yy = y + 78 + i * 23; g.fillStyle = 'rgba(255,255,255,0.09)'; g.fillRect(x + 10, yy, w - 20, 21); const d = UI.disc(8, ok ? '#5AD06A' : '#5A5488'); g.drawImage(d, x + 15, yy + 2); Txt.draw(g, ok ? 'O' : '?', x + 24, yy + 5, { font: 'b', align: 'center', color: '#FFFFFF', line: '#1A3A2A' }); Txt.draw(g, name, x + 40, yy + 5, { font: 'b', color: '#FFFFFF', line: UI.INK }); Txt.draw(g, ok ? '모았어요!' : how, x + w - 18, yy + 5, { font: 'b', align: 'right', color: ok ? Txt.POISON : Txt.ICE, line: UI.INK }); });
         Txt.draw(g, '지금대로면: ' + Endings.label(id), W / 2, y + 152, { font: 'b', align: 'center', color: '#FFF2A8', line: UI.INK }); Txt.draw(g, `피한 도둑 ${G.dodged}명, 12명부터 요리조리 엔딩`, W / 2, y + 170, { font: 'r', align: 'center', color: '#C8C0F0', line: UI.INK });
-        UI.button(g, 'ends', endsLabel(), W / 2 - 118, y + h - 36, 110, 28, 'violet', () => { menu = 'endings'; Snd.play('tap'); }, { pad: 2 }); UI.button(g, 'close', '알겠어요', W / 2 + 4, y + h - 36, 110, 28, 'green', () => { menu = null; Snd.play('tap'); });
+        UI.button(g, 'ends', endsLabel(), W / 2 - 118, y + h - 36, 110, 28, 'violet', () => openAlbum('play'), { pad: 2 }); UI.button(g, 'close', '알겠어요', W / 2 + 4, y + h - 36, 110, 28, 'green', () => { menu = null; Snd.play('tap'); });
     }
     // 쉬는 시간: 계속하기는 크게, 나가기는 작게 떨어뜨려 잘못 누르지 않게
     function pause() { if (mode !== 'play' || paused || fadeThen) return; paused = true; Snd.play('tap'); }
@@ -586,15 +591,16 @@
         } else if (mode === 'play' && P) updatePlay();
         else if (mode === 'magic' && magic && !fadeThen) updateMagic();
         else if (mode === 'result') R.age++;
+        else if (mode === 'album' && album) album.age++;
     }
     function draw() {
         const g = Display.g;
         if (mode === 'load') { g.fillStyle = '#0A0618'; g.fillRect(0, 0, W, H); return; }
         if (mode === 'title') drawTitle(g);
         else if (mode === 'magic' && magic) { Transform.draw(g, W, H, Math.min(magic.t, Transform.LEN - 1)); if (!fadeThen) UI.button(g, 'skip', '건너뛰기', W - 66, 7, 60, 22, 'steel', () => { Snd.play('tap'); go(endMagic); }, { pad: 5 }); }
-        else if (mode === 'scene' && stage) { stage.draw(g); if (!fadeThen && stage.dark < 1) UI.button(g, 'skip', '건너뛰기', W - 66, 7, 60, 22, 'steel', () => { Snd.play('tap'); go(endScene); }, { pad: 5 }); }
-        else if (mode === 'card' && card) drawCard(g); else if (mode === 'play' && P) drawPlay(g); else if (mode === 'result' && R) drawResult(g);
-        if (paused) drawPause(g); if (menu === 'help') drawHelp(g); else if (menu === 'records') drawRecords(g); else if (menu === 'endings') drawEndings(g); else if (menu === 'keys') drawKeys(g); else if (menu === 'fresh') drawFresh(g);
+        else if (mode === 'scene' && stage) { stage.draw(g); if (!fadeThen && stage.dark < 1) UI.button(g, 'skip', stage.view ? '앨범으로' : '건너뛰기', W - 66, 7, 60, 22, 'steel', () => { Snd.play('tap'); go(endScene); }, { pad: 5 }); }
+        else if (mode === 'card' && card) drawCard(g); else if (mode === 'play' && P) drawPlay(g); else if (mode === 'result' && R) drawResult(g); else if (mode === 'album' && album) Album.draw(g, W, H, T, album, Endings.cards(seenEnds()), fadeThen ? null : onAlbum);
+        if (paused) drawPause(g); if (menu === 'help') drawHelp(g); else if (menu === 'records') drawRecords(g); else if (menu === 'keys') drawKeys(g); else if (menu === 'fresh') drawFresh(g);
         if (fadeA > 0) drawFade(g, W, H, fadeA);
         UI.flip();
     }
@@ -625,6 +631,7 @@
             if (mode === 'title') { if (k === 'Enter' || k === 'Space') { Snd.play('start'); go(store.get('save') ? resume : startNew); } else if (k === 'KeyH') menu = 'help'; }
             else if (mode === 'scene' && stage) { if ((k === 'Enter' || k === 'Space') && !e.repeat) stage.tap(); else if (k === 'Escape') go(endScene); }
             else if (mode === 'magic') { if (k === 'Escape') go(endMagic); }
+            else if (mode === 'album') { if (k === 'ArrowLeft') onAlbum.turn(-1); else if (k === 'ArrowRight') onAlbum.turn(1); else if (k === 'Escape' && !e.repeat) onAlbum.close(); }
             else if (mode === 'play' && P) {
                 if (k === 'Escape') return pause(); if (k === 'KeyH') { paused = true; menu = 'help'; return; }
                 if (P.state === 'quiz' && P.qs >= 1) { const n = /^(Digit|Numpad)([1-4])$/.exec(k); if (n) onQuiz.pick(+n[2] - 1); else if (k === 'Enter' || (k === 'Space' && P.q.state === 'wrong' && !e.repeat)) { if (P.q.state === 'ask') onQuiz.submit(); else onQuiz.next(); } }

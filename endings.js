@@ -370,8 +370,12 @@ const Endings = (() => {
 
     // o: { id, snacks, perfect, ride, falls, grads, words: [[영어, 뜻]], missing: [모자란 열쇠] }
     function* play(S, o) {
+        if (o.id === 'cake') return yield* perfect(S);                   // 앨범에서 만점 케이크만 다시 볼 때
         const A = yield* opening(S, o.id, o); yield* S.wait(6); yield* ACTS[o.id](S, o, A); yield* fin(S, o.id); if (o.perfect) yield* perfect(S);
     }
-    return { LIST, AZ, info, label, keys, missing, pick, play };
+    // 앨범: 사진에 붙일 이름과 조건, 그리고 다시 볼 때 쓸 그때의 기록. 기록이 없으면(앨범이 생기기 전에 본 엔딩) 그 엔딩에 어울리게 채운다
+    const cards = seen => LIST.map(([id, how, name]) => ({ id, how, name, got: seen.includes(id), gold: id === 'true' }));
+    const replay = (id, kept) => ({ snacks: 100, ride: { k: 'kiwi', f: '' }[id.length === 2 ? id[0] : ''] ?? 'house', shark: id === 'shark', falls: FALLS, grads: GRADS, words: [], missing: [], ...kept, id, perfect: false });
+    return { LIST, AZ, info, label, keys, missing, pick, play, cards, replay };
 })();
 Scenes.ending = Endings.play;
