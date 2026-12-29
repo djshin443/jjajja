@@ -327,14 +327,15 @@ const Scenes = (() => {
     // 타이틀
     // ============================================================
     const MARCH = [['house', 206], ['kiwi', 100], ['cream', 0]];          // 셋이 한 번씩만. 변신 효과가 위에 오도록 크림이를 마지막에 줄지어 지나간다
-    function title(g, t, W, H) {
-        const fy = H - FLOOR, oy = fy + FEET, lift = 26, span = W + 420, at = Math.round(W / 2) - 70, HOLD = 160, cycle = span / 1.6 + HOLD, turn = Math.floor(t / cycle), c = t - turn * cycle, c0 = at / 1.6;
+    // shark: 변신한 채로 저장해 두었으면 처음부터 변신한 모습으로 지나간다
+    function title(g, t, W, H, shark) {
+        const fy = H - FLOOR, oy = fy + FEET, lift = 26, span = W + 420, at = Math.round(W / 2) - 70, HOLD = shark ? 0 : 160, cycle = span / 1.6 + HOLD, turn = Math.floor(t / cycle), c = t - turn * cycle, c0 = at / 1.6;
         const hold = c >= c0 && c < c0 + HOLD ? Math.max(0.001, (c - c0) / HOLD) : 0, lap = c < c0 ? c * 1.6 : hold ? at : (c - HOLD) * 1.6, d = turn * span + lap;   // d: 지금까지 걸은 거리
         g.save(); g.translate(0, -lift); World.render(g, 'village', 40 + d * 0.075, t, W, H, fy);
         const ux = ((t * 0.7) % (W + 900)) - 80; if (ux < W + 80) GFX.spr(g, Mobs.ufo(t / 8), Math.round(ux), Math.round(H * 0.52 + lift + 18 + Math.sin(t * 0.04) * 5));
         // 크림이는 한 사람이므로 한 바퀴에 한 번, 화면 가운데에서 멈춰 변신한다. 화면 밖으로 나가면 평소 모습으로 다시 들어온다
         MARCH.forEach(([id, off]) => {
-            const x = Math.round(((d - off + 180) % span + span) % span - 110), me = id === 'cream', look = me && lap >= at && lap < span - 180 && !hold ? 'shark' : id; if (x < -70 || x > W + 70) return;
+            const x = Math.round(((d - off + 180) % span + span) % span - 110), me = id === 'cream', look = me && (shark || (lap >= at && lap < span - 180 && !hold)) ? 'shark' : id; if (x < -70 || x > W + 70) return;
             GFX.shadow(g, x, oy, { cream: 13, shark: 16, kiwi: 26, house: 30 }[look], 0.34);
             if (me && hold) return Transform.stroll(g, x, oy, hold, Heroes.frame('cream', 'cheer', Math.floor(t / 6)), Shark.frame('joy', Math.floor(t / 6)));
             GFX.spr(g, Heroes.frame(look, hold ? 'cheer' : 'walk', hold ? Math.floor(t / 6) : Heroes.stride(look, d * 1.075)), x, oy);

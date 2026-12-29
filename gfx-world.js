@@ -337,7 +337,7 @@ const World = (() => {
             if (d.rainbow) { const C = ['#FF7A8A', '#FFB05A', '#FFE66A', '#7AE08A', '#6AB8FF', '#B48AFF']; g.globalAlpha = 0.6; C.forEach((c, i) => { g.fillStyle = c; const R = W * 0.4 - i * 5; for (let x = -R; x <= R; x++) { const y = Math.sqrt(R * R - x * x) * 0.62, q = Math.abs(x) > R - 6 ? 9 : 4; g.fillRect(Math.round(W / 2 + x), Math.round(fy + 10 - y), 1, q); } }); g.globalAlpha = 1; }
             if (d.bigSun) { const sx = Math.round(W * 0.6), sy = Math.round(fy * 0.56); GFX.light(g, sx, sy, 100, '#FFB05A', 0.75); for (let y = -30; y < 30; y++) { if (y > 2 && (y % 8) < Math.floor(y / 9) + 1) continue; const w = Math.round(Math.sqrt(30 * 30 - y * y)); g.fillStyle = y < -10 ? '#FFF3BE' : y < 8 ? '#FFE28A' : '#FFC46A'; g.fillRect(sx - w, sy + y, w * 2, 1); } }
             if (d.moon) { const mx = W - 92, my = 62; GFX.light(g, mx, my, 54, '#8AA0FF', 0.5); g.drawImage(moon(), mx - 20, my - 20); }
-            if (d.earth) { const e = earth(); GFX.light(g, W * 0.72, 76, 60, '#4A8AF0', 0.5); GFX.spr(g, e, W * 0.72, 76); }
+            if (d.earth) Earth.spin(g, W * 0.72, 86, 32, t);
             if (d.sun) { GFX.light(g, W * 0.8, 58, 60, '#FFF0B0', 0.7); g.drawImage(sun(), Math.round(W * 0.8) - 18, 40); }
             if (d.clouds) for (let i = 0; i < 5; i++) { const c = cloud(i, d.clouds), sp = W + 160; const x = mod(i * 143 + t * (0.06 + i * 0.015) - scroll * 0.08, sp) - 80; GFX.spr(g, c, x, 52 + (i * 37) % Math.max(20, fy * 0.34)); }
         }
@@ -365,7 +365,6 @@ const World = (() => {
         } g.globalAlpha = 1;
     }
     const bs = []; function balloonSpr(i) { if (!bs[i]) { const s = new Sculpt(24, 46, 12, 14); s.line(WHITE, 3, 0, 8, 1, 28); s.ball(ramp(['#FF5A7A', '#FFC23A', '#4BA3F0', '#6CC860'][i], { contrast: 1.1 }), 0, 0, 7.4, 9); s.dot(WHITE, 6, -3, -4); s.dot(WHITE, 6, -3, -3); bs[i] = s.bake(); } return bs[i]; }
-    let _earth; function earth() { if (!_earth) { const s = new Sculpt(64, 64, 32, 32), B = ramp('#3F8FE8', { contrast: 1.1 }), G = ramp('#5AC060'); s.ball(B, 0, 0, 26, 26); for (const [x, y, a, b] of [[-9, -10, 9, 6], [-4, -3, 6, 7], [10, 6, 9, 7], [12, -12, 6, 4], [-10, 14, 7, 4]]) s.ball(G, x, y, a, b, { onRamp: B, ao: 0, flat: 0.6 }); for (const [x, y, w] of [[-14, 2, 10], [2, -18, 12], [4, 18, 9]]) s.limb(WHITE, x, y, 1.6, x + w, y - 1, 1.4, { ao: 0, on: 1 }); _earth = s.bake({ outline: false }); } return _earth; }
     function aurora(g, t, W) { g.save(); g.globalCompositeOperation = 'lighter'; for (const [k, c] of [[0, '#2AE0A0'], [1, '#4A8AF0'], [2, '#B05AE0']]) { g.fillStyle = c; for (let x = 0; x < W; x += 2) { const y = 40 + k * 14 + Math.sin(x * 0.013 + t * 0.008 + k * 2) * 16 + Math.sin(x * 0.03 + t * 0.012) * 6, h = 26 + Math.sin(x * 0.05 + k + t * 0.02) * 12; for (let j = 0; j < 4; j++) { g.globalAlpha = 0.17 * (4 - j) / 4; g.fillRect(x, Math.round(y - j * h / 4), 2, Math.round(h / 4)); } } } g.restore(); }
     let _sun, _moon;
     function sun() { if (!_sun) { const s = new Sculpt(37, 37, 18, 18); s.ball(ramp('#FFE27A', { contrast: 0.6 }), 0, 0, 13, 13, { flat: 0.6, lift: 0.8 }); _sun = s.bake({ outline: false }); } return _sun; }
