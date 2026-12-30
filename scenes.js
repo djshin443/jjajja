@@ -263,7 +263,14 @@ const Scenes = (() => {
         const fy = H - FLOOR, oy = fy + FEET, lift = 26, span = W + 420, at = Math.round(W / 2) - 70, HOLD = shark ? 0 : 160, cycle = span / 1.6 + HOLD, turn = Math.floor(t / cycle), c = t - turn * cycle, c0 = at / 1.6;
         const hold = c >= c0 && c < c0 + HOLD ? Math.max(0.001, (c - c0) / HOLD) : 0, lap = c < c0 ? c * 1.6 : hold ? at : (c - HOLD) * 1.6, d = turn * span + lap;   // d: 지금까지 걸은 거리
         g.save(); g.translate(0, -lift); World.render(g, 'village', 40 + d * 0.075, t, W, H, fy);
-        const ux = ((t * 0.7) % (W + 900)) - 80; if (ux < W + 80) GFX.spr(g, Mobs.ufo(t / 8), Math.round(ux), Math.round(H * 0.52 + lift + 18 + Math.sin(t * 0.04) * 5));
+        g.restore();
+        const big = W >= 516, L1 = UI.logo('크림이의', { up: 1, hex: '#FF9AC8', side: '#8A2A6A' }), L2 = big ? UI.logo('잉글리쉬 어드벤쳐', { font: 'l', up: 2 }) : UI.logo('잉글리쉬 어드벤쳐', { up: 1 }), b = Math.round(Math.sin(t * 0.04) * 1.5), y0 = Math.round(Math.max(0, H - 250) * 0.25) + 26, h2 = big ? 34 : 28;
+        GFX.spr(g, L1, W / 2, y0 + b); GFX.spr(g, L2, W / 2, y0 + 18 + h2 + b);
+        Txt.draw(g, "CREAM'S ENGLISH ADVENTURE", W / 2, y0 + 20 + h2 * 2 + b, { font: 'b', align: 'center', color: '#FFFFFF', line: '#2A1A5A' });
+        for (let i = 0; i < 5; i++) { const q = (t + i * 37) % 150; if (q < 16) UI.star(g, W / 2 + (hash(i, Math.floor((t + i * 37) / 150)) - 0.5) * (big ? 460 : 380), y0 + 30 + hash(i, 3) * 40, [1, 3, 4, 3, 1][Math.floor(q / 3.4)] || 1, '#FFFFFF'); }
+        // 비행접시는 작은 부제 앞을 지나가고, 큰 제목은 가리지 않는다
+        const ux = ((t * 0.7) % (W + 900)) - 80, uy = Math.max(H * 0.52 + 18, y0 + 20 + h2 * 2 + 46); if (ux < W + 80) GFX.spr(g, Mobs.ufo(t / 8), Math.round(ux), Math.round(uy + Math.sin(t * 0.04) * 5));
+        g.save(); g.translate(0, -lift);
         // 크림이는 한 사람이므로 한 바퀴에 한 번, 화면 가운데에서 멈춰 변신한다. 화면 밖으로 나가면 평소 모습으로 다시 들어온다
         MARCH.forEach(([id, off]) => {
             const x = Math.round(((d - off + 180) % span + span) % span - 110), me = id === 'cream', look = me && (shark || (lap >= at && lap < span - 180 && !hold)) ? 'shark' : id; if (x < -70 || x > W + 70) return;
@@ -272,10 +279,6 @@ const Scenes = (() => {
             GFX.spr(g, Heroes.frame(look, hold ? 'cheer' : 'walk', hold ? Math.floor(t / 6) : Heroes.stride(look, d * 1.075)), x, oy);
         });
         g.restore(); World.weather(g, 'petal', d * 0.075, t, W, H);
-        const big = W >= 516, L1 = UI.logo('크림이의', { up: 1, hex: '#FF9AC8', side: '#8A2A6A' }), L2 = big ? UI.logo('잉글리쉬 어드벤쳐', { font: 'l', up: 2 }) : UI.logo('잉글리쉬 어드벤쳐', { up: 1 }), b = Math.round(Math.sin(t * 0.04) * 1.5), y0 = Math.round(Math.max(0, H - 250) * 0.25) + 26, h2 = big ? 34 : 28;
-        GFX.spr(g, L1, W / 2, y0 + b); GFX.spr(g, L2, W / 2, y0 + 18 + h2 + b);
-        Txt.draw(g, "CREAM'S ENGLISH ADVENTURE", W / 2, y0 + 20 + h2 * 2 + b, { font: 'b', align: 'center', color: '#FFFFFF', line: '#2A1A5A' });
-        for (let i = 0; i < 5; i++) { const q = (t + i * 37) % 150; if (q < 16) UI.star(g, W / 2 + (hash(i, Math.floor((t + i * 37) / 150)) - 0.5) * (big ? 460 : 380), y0 + 30 + hash(i, 3) * 40, [1, 3, 4, 3, 1][Math.floor(q / 3.4)] || 1, '#FFFFFF'); }
     }
 
     return { Stage, opening, meetKiwi, meetHouse, bossIntro, bossMid, title, FLOOR, FEET, kit: { scene, me, party, heroId, prop, chalk, sleepHouse } };   // 엔딩은 endings.js
