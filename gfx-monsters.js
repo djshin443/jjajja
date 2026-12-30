@@ -224,20 +224,32 @@ const Mobs = (() => {
     const miniPortrait = act => memo('MP' + act, () => { const s = new Sculpt(72, 80, 34, 97, 1.5); s.K = 1.5; miniDraw(s, act, 1, 1); return s.bake(); });
 
     // ---------- UFO ----------
+    // 도넛 구멍이 조종석이다. 대마왕이 구멍에서 윗몸을 내밀고, 그 위를 비치는 유리 돔이 덮는다
     function ufo(i = 0, pilot = 1) {
         i = mod(Math.floor(i), 6);
         return memo('ufo' + i + pilot, () => {
-            const s = new Sculpt(140, 84, 70, 52), G = ramp('#7CE8E0', { contrast: 0.9 }), D2 = ramp('#4A3A8A');
-            // 유리 돔 속의 대마왕 왕관과 눈
-            s.ball(G, 0, -10, 25, 27, { cut: (x, y) => y < -4, lift: -0.8 });
-            if (pilot) { s.ball(FACE, 0, -10, 15, 12, { cut: (x, y) => y < -4 }); for (const k of [-1, 1]) { s.ball(YEL, -1 + k * 6, -13, 4, 4.4, { ao: 0.6 }); s.ball(INK, -2 + k * 6, -12.4, 1.9, 2.6, { ao: 0, lift: -2 }); s.limb(VIO, -1 + k * 2, -16, 1.4, -1 + k * 10, -19, 1.6); } s.blob(GOLD, [[-11, -18, 1], [-13, -29, 1], [-6, -24, 1], [0, -32, 1], [6, -24, 1], [13, -29, 1], [11, -18, 1]], { inflate: 3 }); s.ball(RED, 0, -33, 1.8); }
-            s.tone(2.4, -17, -22, -10, -31, {}); s.tone(1.6, -18, -18, -14, -26, {});
-            // 도넛 모양 접시
-            const P = ramp('#F27AB4', { contrast: 1.1 }); s.ball(D2, 0, 13, 32, 10); s.ball(ramp('#E0A45E'), 0, 5, 58, 14); s.ball(P, 0, 1, 56, 11, { ao: 0, lift: 0.3 }); s.ball(D2, 0, -4, 27, 4.4, { ao: 0.6 });
+            const s = new Sculpt(140, 98, 70, 66), D2 = ramp('#4A3A8A'), HX = 29, HY = 5.6, Y0 = -5, TOP = 47;      // 구멍의 반지름과 높이, 돔의 높이
+            const P = ramp('#F27AB4', { contrast: 1.1 }); s.ball(D2, 0, 13, 32, 10); s.ball(ramp('#E0A45E'), 0, 5, 58, 14); s.ball(P, 0, 1, 56, 11, { ao: 0, lift: 0.3 });
             const C = [WHITE, YEL, ramp('#6AD8F8'), ramp('#8AE07A')]; for (let k = 0; k < 46; k++) { const x = (hash(k, 1) - 0.5) * 104, y = (hash(k, 2) - 0.5) * 16 + 1, r = hash(k, 3) * TAU; s.line(C[k % 4], 5, x, y, x + Math.cos(r) * 2, y + Math.sin(r) * 1.4, { onRamp: P }); }
+            s.ball(ramp('#C8803E'), 0, Y0 + 0.6, HX + 2, HY + 1.4, { flat: 1, ao: 0 }); s.ball(D2, 0, Y0, HX, HY, { flat: 1, ao: 0, lift: -2.6 });
+            if (!pilot) { const R = ramp('#E0445E', { contrast: 1.1 }); s.blob(R, [[-13, Y0 + 3], [-14, Y0 - 17], [-8, Y0 - 23], [8, Y0 - 23], [14, Y0 - 17], [13, Y0 + 3]], { inflate: 6 }); star(s, YEL, 0, Y0 - 12, 5); }
             for (let k = 0; k < 7; k++) { const a = (k - 3) * 0.42, on = (k + i) % 3 === 0; s.ball(ramp(['#FF5A5A', '#FFD23A', '#5AF08A'][k % 3]), Math.sin(a) * 50, 10 + Math.cos(a) * 3, 3, 2.6, { lift: on ? 1.8 : -1 }); }
             s.ball(D2, 0, 21, 12, 4); s.ball(YEL, 0, 23, 8, 2.4, { lift: i % 2 ? 1.6 : 0 });
-            return s.bake();
+            const c = s.bake(), g = c.getContext('2d'), front = (x, r) => Y0 + Math.sqrt(Math.max(0, 1 - x * x / (HX * HX))) * r;
+            if (pilot) {
+                const K = 0.55, b = boss(0, 'n', K), [t, q] = makeCanvas(b.width, b.height), dy = Y0 + 31; q.drawImage(b, 0, 0);
+                for (let x = 0; x < b.width; x++) { const y = Math.abs(x - b.ox) > HX - 3 ? Math.round(b.oy - dy + Y0 - 6) : Math.round(b.oy - dy + front(x - b.ox, HY - 1)); q.clearRect(x, y, 1, b.height); }
+                g.drawImage(t, c.ox - b.ox, c.oy + dy - b.oy);
+            }
+            // 유리 돔: 안이 비치고, 가장자리와 왼쪽 위에만 빛이 맺힌다
+            const R = HX + 1, inG = (x, y) => (x * x) / (R * R + 12) + (y < Y0 ? (y - Y0) * (y - Y0) / (TOP * TOP + 46) : (y - Y0) * (y - Y0) / (HY * HY)) <= 1, put = (x, y, col) => { g.fillStyle = col; g.fillRect(c.ox + x, c.oy + y, 1, 1); };
+            for (let y = Y0 - TOP; y <= Y0 + HY; y++) for (let x = -R; x <= R; x++) {
+                if (!inG(x, y)) continue; const e = y < Y0 && (!inG(x - 1, y) || !inG(x + 1, y) || !inG(x, y - 1)), u = x / R, v = (y - Y0) / TOP, d = Math.hypot(u, v), a = Math.atan2(v, u);
+                if (e) put(x, y, '#1C4A66'); else if (y >= Y0 && !inG(x, y + 1)) put(x, y, '#FFE36B'); else if (y >= Y0 && !inG(x, y + 2)) put(x, y, '#C8862A');
+                else if (y < Y0 && d > 0.85 && d < 0.94 && a > -2.7 && a < -2.05) put(x, y, 'rgba(255,255,255,0.85)'); else if (y < Y0 && d > 0.85 && d < 0.93 && a > -1.94 && a < -1.8) put(x, y, 'rgba(255,255,255,0.7)');
+                else put(x, y, d > 0.94 ? 'rgba(90,210,226,0.55)' : 'rgba(150,240,244,0.13)');
+            }
+            return c;
         });
     }
 

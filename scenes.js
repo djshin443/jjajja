@@ -97,7 +97,7 @@ const Scenes = (() => {
             if (k.startsWith('mob:')) return Mobs.letter(k[4], mv ? a.dist / (4 * Mobs.MOB_S) * 8 : a.act === 'step' ? a.at / 6 : 0, a.mood || 'angry');
             if (k === 'boss') return Mobs.boss(a.at / 7, a.mood || 'n');
             if (k === 'mini') return Mobs.mini(mv ? 'run' : a.act, mv ? a.dist / 17.6 * 8 : a.at / 8);
-            if (k === 'ufo') return Mobs.ufo(a.at / 8);
+            if (k === 'ufo') return Mobs.ufo(a.at / 8, a.empty ? 0 : 1);
             if (k.startsWith('snack:')) return Mobs.snack(+k.slice(6));
             return PROPS[k] ? PROPS[k]() : Mobs.snack(0);
         }
